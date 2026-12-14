@@ -24,10 +24,6 @@ deliberate exceptions:
 - **The local signing key** (`*.p12`). Never commit a signing identity to a
   public repository; the packager refuses to rotate it silently.
 
-`.gitignore` has been removed at the owner's request, so everything else in
-the tree is tracked, including previously ignored paths such as
-`work/`, `target/`, `dist`-adjacent build output, `music_local/target/`,
-`android/res/drawable-nodpi/wordy_cover.jpg` and `.cargo/config.toml`.
 
 ## Layout
 
