@@ -1,0 +1,8 @@
+cargo:rerun-if-changed=build.rs
+cargo:rerun-if-changed=D:\Documents\BookWorm\android_port\work\a1\turbo/libturbo_arm64.a
+cargo:rustc-link-arg=D:\Documents\BookWorm\android_port\work\a1\turbo/libturbo_arm64.a
+cargo:rerun-if-changed=D:\Documents\BookWorm\android_port\work\a2\turbo/libturbo_arm64.a
+cargo:rustc-link-arg=D:\Documents\BookWorm\android_port\work\a2\turbo/libturbo_arm64.a
+cargo:rustc-link-arg=-Wl,-z,max-page-size=16384
+cargo:rustc-link-lib=android
+cargo:rustc-link-lib=log

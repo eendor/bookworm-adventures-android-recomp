@@ -1,0 +1,10 @@
+D:\Documents\BookWorm\android_port\target\debug\build\crc32fast/6cc3937f419a9beb\out\crc32fast-6cc3937f419a9beb.d: C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\lib.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\baseline.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\combine.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\specialized\mod.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\table.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\specialized\pclmulqdq.rs
+
+D:\Documents\BookWorm\android_port\target\debug\build\crc32fast/6cc3937f419a9beb\out\libcrc32fast-6cc3937f419a9beb.rmeta: C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\lib.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\baseline.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\combine.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\specialized\mod.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\table.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\specialized\pclmulqdq.rs
+
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\lib.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\baseline.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\combine.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\specialized\mod.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\table.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\crc32fast-1.5.6\src\specialized\pclmulqdq.rs:

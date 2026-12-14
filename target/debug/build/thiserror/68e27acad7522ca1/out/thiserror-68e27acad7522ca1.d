@@ -1,0 +1,14 @@
+D:\Documents\BookWorm\android_port\target\debug\build\thiserror/68e27acad7522ca1\out\thiserror-68e27acad7522ca1.d: C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\lib.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\aserror.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\display.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\var.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\private.rs D:\Documents\BookWorm\android_port\target\debug\build\thiserror/20f9eb50879d2d22\out/private.rs
+
+D:\Documents\BookWorm\android_port\target\debug\build\thiserror/68e27acad7522ca1\out\libthiserror-68e27acad7522ca1.rlib: C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\lib.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\aserror.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\display.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\var.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\private.rs D:\Documents\BookWorm\android_port\target\debug\build\thiserror/20f9eb50879d2d22\out/private.rs
+
+D:\Documents\BookWorm\android_port\target\debug\build\thiserror/68e27acad7522ca1\out\libthiserror-68e27acad7522ca1.rmeta: C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\lib.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\aserror.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\display.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\var.rs C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\private.rs D:\Documents\BookWorm\android_port\target\debug\build\thiserror/20f9eb50879d2d22\out/private.rs
+
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\lib.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\aserror.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\display.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\var.rs:
+C:\Users\Rodnee\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\thiserror-2.0.21\src\private.rs:
+D:\Documents\BookWorm\android_port\target\debug\build\thiserror/20f9eb50879d2d22\out/private.rs:
+
+# env-dep:OUT_DIR=D:\\Documents\\BookWorm\\android_port\\target\\debug\\build\\thiserror/20f9eb50879d2d22\\out

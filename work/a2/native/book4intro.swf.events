@@ -1,0 +1,16 @@
+DefineFontName { id: 130, name: "", copyright_info: "" }
+JpegTables([])
+clip=0 f=0 Play GetUrl(GetUrl { url: "FSCommand:ready", target: "" }) End
+clip=0 f=196 Stop GetUrl(GetUrl { url: "FSCommand:done", target: "" }) End
+clip=113 f=11 Stop End
+clip=126 f=11 Stop End
+clip=155 f=29 Stop End
+clip=185 f=22 Stop End
+clip=198 f=22 Stop End
+clip=217 f=34 Stop End
+clip=239 f=18 Stop End
+clip=244 f=12 Stop End
+clip=253 f=12 Stop End
+clip=263 f=29 Stop End
+clip=281 f=16 Stop End
+clip=88 f=24 Stop End

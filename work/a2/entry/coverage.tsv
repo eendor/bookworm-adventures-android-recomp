@@ -1,0 +1,4 @@
+a2 sha256=fc23e36c74d752f5e9750121610d9cf7e424244b8d5e1fd7c0ef1f68f7a1bc5c IDA seeds=2 blocks=8192 instructions=50821 unresolved=30
+int3	5	006949e7
+movdqa	24	006ae88c
+pxor	1	006ae87e

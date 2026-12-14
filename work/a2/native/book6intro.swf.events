@@ -1,0 +1,11 @@
+DefineFontName { id: 129, name: "Blambot Pro Bold", copyright_info: "(C)2001 Nate Piekos.  www.blambot.com" }
+JpegTables([])
+clip=0 f=0 Play GetUrl(GetUrl { url: "FSCommand:ready", target: "" }) End
+clip=0 f=169 Stop GetUrl(GetUrl { url: "FSCommand:done", target: "" }) End
+clip=132 f=29 Stop End
+clip=213 f=16 Stop End
+clip=254 f=21 Stop End
+clip=265 f=18 Stop End
+clip=314 f=22 Stop End
+clip=328 f=15 Stop End
+clip=86 f=6 Stop End

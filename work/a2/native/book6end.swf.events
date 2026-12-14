@@ -1,0 +1,13 @@
+DefineFontName { id: 100, name: "Blambot Pro Bold", copyright_info: "(C)2001 Nate Piekos.  www.blambot.com" }
+DefineFontName { id: 369, name: "Cooper Std Black", copyright_info: "Copyright \xc2\xa9 1987, 1991, 1995, 1998, 2001 Adobe Systems Incorpora
+clip=0 f=0 Play GetUrl(GetUrl { url: "FSCommand:ready", target: "" }) End
+clip=0 f=274 Stop GetUrl(GetUrl { url: "FSCommand:done", target: "" }) End
+clip=110 f=20 Stop End
+clip=155 f=45 Stop End
+clip=181 f=24 Stop End
+clip=206 f=19 Stop End
+clip=261 f=21 Stop End
+clip=262 f=21 Stop End
+clip=352 f=7 Stop End
+clip=357 f=24 Stop End
+clip=367 f=125 Stop End

@@ -1,0 +1,17 @@
+Protect(None)
+clip=0 f=0 Play GetUrl(GetUrl { url: "FSCommand:ready", target: "" }) End
+clip=0 f=939 Stop GetUrl(GetUrl { url: "FSCommand:done", target: "" }) End
+clip=110 f=8 Stop End
+clip=119 f=9 Stop End
+clip=132 f=7 Stop End
+clip=186 f=153 Stop End
+clip=186 f=154 Stop End
+clip=219 f=9 Stop End
+clip=242 f=75 Stop End
+clip=270 f=9 Stop End
+clip=284 f=31 Stop End
+clip=302 f=31 Stop End
+clip=413 f=38 Stop End
+clip=61 f=8 Stop End
+clip=64 f=14 Stop End
+clip=74 f=16 Stop End

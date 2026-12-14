@@ -1,0 +1,70 @@
+Possible file format: MS-DOS executable (EXE) (D:\Program Files\IDA Professional 9.5\loaders\dos.dll)
+Possible file format: Portable executable for 80386 (PE) (D:\Program Files\IDA Professional 9.5\loaders\pe.dll)
+
+  bytes   pages size description
+--------- ----- ---- --------------------------------------------
+ 19054592  2326 8192 allocating memory for b-tree...
+ 19054592  2326 8192 allocating memory for virtual array...
+   262144    32 8192 allocating memory for name pointers...
+-----------------------------------------------------------------
+ 38371328            total memory allocated
+
+Using type parser: clang version 21.1.5
+Loading file 'D:\Documents\BookWorm\android_port\work\a1\engine.exe' into database...
+Detected file format: Portable executable for 80386 (PE)
+Loading processor module D:\Program Files\IDA Professional 9.5\procs\pc.dll for metapc...OK
+Autoanalysis subsystem has been initialized.
+Assuming __cdecl calling convention by default
+  0. Creating a new segment  (00401000-00798000) ... ... OK
+  1. Creating a new segment  (00798000-00814000) ... ... OK
+  2. Creating a new segment  (00814000-0086F000) ... ... OK
+Reading imports directory...
+  3. Creating a new segment  (00798540-00814000) ... ... OK
+File c:\windows\system32\wsock32.dll is used for module WSOCK32...
+PDB: using PDBIDA provider
+PDB: downloading http://msdl.microsoft.com/download/symbols/BookwormAdventures.pdb/6114BB978B924D1892CB36A37C7600CA2/BookwormAdventures.pdb => D:\Temp\ida\BookwormAdventures.pdb\6114BB978B924D1892CB36A37C7600CA2\BookwormAdventures.pdb
+Could not find PDB file 'BookwormAdventures.pdb'.
+Please check _NT_SYMBOL_PATH
+D:\Documents\BookWorm\android_port\work\a1\engine.exe: failed to load pdb info.
+
+Do you want to browse for the pdb file on disk? -> ~Y~es
+Plan  FLIRT signature: Microsoft VisualC 2-14/net runtime
+autoload.cfg: vc32rtf.sig autoloads mssdk_win7.til
+Type library 'mssdk_win7' loaded. Applying types...
+Types applied to 327 names.
+main() function at 477D30, named "_WinMain@16"
+Plan  FLIRT signature: SEH for vc v7-v14
+Plan  FLIRT signature: SEH for vc7-14
+Marking typical code sequences...
+Flushing buffers, please wait...ok
+File 'D:\Documents\BookWorm\android_port\work\a1\engine.exe' has been successfully loaded into the database.
+Flushing buffers, please wait...ok
+Hex-Rays Decompiler plugin has been loaded (v9.5.0.261026)
+  License: 14-0000-FFFF-88  (1 user)
+  The hotkeys are F5: decompile, Ctrl-F5: batch decompile, Ctrl-Shift-F5: decompile recursively.
+
+  Please check the Edit/Plugins menu for more information.
+[AVXLifter] Initializing AVXLifter component
+[VMXLifter] Initializing VMXLifter component
+[avxlifter] Plugin ready (2/2 components initialized)
+Hex-rays version 9.5.0.261026 has been detected, gooMBA plugin ready to use
+Using type parser: clang version 21.1.5
+IDA is analysing the input file...
+You may start to explore the input file right now.
+Waiting for the end of the auto analysis...
+Using FLIRT signature: Microsoft VisualC 2-14/net runtime
+Using FLIRT signature: SEH for vc v7-v14
+Using FLIRT signature: SEH for vc7-14
+7424C4: name has been deleted: LeadDown1_0
+Propagating type information...
+7ACC74: name has been deleted: const Sexy::ConversationPanel::`vftable'
+Function argument information has been propagated
+The initial autoanalysis has been finished.
+
+
+------ Creating the output file.... --------
+All done, exiting...
+Flushing buffers, please wait...ok
+[AVXLifter] Terminating AVXLifter component
+[VMXLifter] Terminating VMXLifter component
+Unloading IDP module D:\Program Files\IDA Professional 9.5\procs\pc.dll...

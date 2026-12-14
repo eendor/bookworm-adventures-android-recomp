@@ -1,0 +1,249 @@
+ms	frame	step	imports	assets	path
+12701	1	1150661220	2931088	419	properties/TimedMode.xml
+12905	2	1170592239	2931903	419	properties/TimedMode.xml
+12959	3	1178667732	2932250	419	properties/TimedMode.xml
+13012	4	1186723615	2932480	419	properties/TimedMode.xml
+13068	5	1194779498	2932706	419	properties/TimedMode.xml
+13130	6	1202835404	2932963	419	properties/TimedMode.xml
+13190	7	1210894363	2933213	419	properties/TimedMode.xml
+13243	8	1218952242	2933444	419	properties/TimedMode.xml
+13296	9	1227008125	2933672	419	properties/TimedMode.xml
+13349	10	1235064008	2933898	419	properties/TimedMode.xml
+13402	11	1243119891	2934128	419	properties/TimedMode.xml
+13455	12	1251175774	2934369	419	properties/TimedMode.xml
+13508	13	1259234713	2934604	419	properties/TimedMode.xml
+13562	14	1267290596	2934847	419	properties/TimedMode.xml
+13615	15	1275346479	2935112	419	properties/TimedMode.xml
+13669	16	1283402362	2935362	419	properties/TimedMode.xml
+13722	17	1291458245	2935622	419	properties/TimedMode.xml
+13775	18	1299517207	2935875	419	properties/TimedMode.xml
+13828	19	1307573090	2936130	419	properties/TimedMode.xml
+13882	20	1315628973	2936377	419	properties/TimedMode.xml
+13935	21	1323684856	2936627	419	properties/TimedMode.xml
+13988	22	1331740762	2936868	419	properties/TimedMode.xml
+14041	23	1339798641	2937117	419	properties/TimedMode.xml
+14094	24	1347854524	2937359	419	properties/TimedMode.xml
+14147	25	1355910407	2937587	419	properties/TimedMode.xml
+14200	26	1363966290	2937817	419	properties/TimedMode.xml
+14215	27	1368416600	2937911	419	properties/TimedMode.xml
+14229	28	1372861433	2937993	419	properties/TimedMode.xml
+14244	29	1377306266	2938075	419	properties/TimedMode.xml
+14259	30	1381750038	2938155	419	properties/TimedMode.xml
+14274	31	1386194871	2938238	419	properties/TimedMode.xml
+14288	32	1390639707	2938320	419	properties/TimedMode.xml
+14303	33	1395083482	2938400	419	properties/TimedMode.xml
+14318	34	1399528318	2938482	419	properties/TimedMode.xml
+14332	35	1403973154	2938564	419	properties/TimedMode.xml
+14347	36	1408416929	2938644	419	properties/TimedMode.xml
+14362	37	1412861765	2938726	419	properties/TimedMode.xml
+14376	38	1417306601	2938808	419	properties/TimedMode.xml
+14391	39	1421750376	2938889	419	properties/TimedMode.xml
+14406	40	1426195212	2938971	419	properties/TimedMode.xml
+14420	41	1430640048	2939053	419	properties/TimedMode.xml
+14435	42	1435083823	2939133	419	properties/TimedMode.xml
+14450	43	1439528659	2939215	419	properties/TimedMode.xml
+14464	44	1443973495	2939297	419	properties/TimedMode.xml
+14479	45	1448417270	2939377	419	properties/TimedMode.xml
+14494	46	1452862106	2939460	419	properties/TimedMode.xml
+14509	47	1457306942	2939542	419	properties/TimedMode.xml
+14523	48	1461750717	2939622	419	properties/TimedMode.xml
+14538	49	1466195561	2939705	419	properties/TimedMode.xml
+14553	50	1470640397	2939787	419	properties/TimedMode.xml
+14568	51	1475084172	2939866	419	properties/TimedMode.xml
+14582	52	1479529008	2939948	419	properties/TimedMode.xml
+14597	53	1483973844	2940031	419	properties/TimedMode.xml
+14612	54	1488417619	2940111	419	properties/TimedMode.xml
+14629	55	1492862455	2940196	419	properties/TimedMode.xml
+14644	56	1497307288	2940278	419	properties/TimedMode.xml
+14658	57	1501751063	2940358	419	properties/TimedMode.xml
+14673	58	1506195899	2940440	419	properties/TimedMode.xml
+14688	59	1510640735	2940522	419	properties/TimedMode.xml
+14703	60	1515084510	2940603	419	properties/TimedMode.xml
+14717	61	1519529346	2940685	419	properties/TimedMode.xml
+14732	62	1523974182	2940767	419	properties/TimedMode.xml
+14747	63	1528417980	2940847	419	properties/TimedMode.xml
+14761	64	1532862816	2940929	419	properties/TimedMode.xml
+14776	65	1537307652	2941011	419	properties/TimedMode.xml
+14791	66	1541751427	2941091	419	properties/TimedMode.xml
+14805	67	1546196263	2941173	419	properties/TimedMode.xml
+14820	68	1550641099	2941256	419	properties/TimedMode.xml
+14835	69	1555084874	2941336	419	properties/TimedMode.xml
+14849	70	1559529733	2941418	419	properties/TimedMode.xml
+14864	71	1563974569	2941500	419	properties/TimedMode.xml
+14879	72	1568418344	2941580	419	properties/TimedMode.xml
+14894	73	1572863180	2941662	419	properties/TimedMode.xml
+14908	74	1577308016	2941744	419	properties/TimedMode.xml
+14923	75	1581751791	2941825	419	properties/TimedMode.xml
+14938	76	1586196627	2941907	419	properties/TimedMode.xml
+14953	77	1590641463	2941989	419	properties/TimedMode.xml
+14967	78	1595085238	2942069	419	properties/TimedMode.xml
+14982	79	1599530074	2942151	419	properties/TimedMode.xml
+14996	80	1603974910	2942233	419	properties/TimedMode.xml
+15011	81	1608418685	2942314	419	properties/TimedMode.xml
+15026	82	1612863521	2942396	419	properties/TimedMode.xml
+15041	83	1617308357	2942478	419	properties/TimedMode.xml
+15055	84	1621752132	2942558	419	properties/TimedMode.xml
+15070	85	1626196968	2942640	419	properties/TimedMode.xml
+15084	86	1630641804	2942722	419	properties/TimedMode.xml
+15137	87	1638691586	2942940	419	properties/TimedMode.xml
+15190	88	1646747479	2943169	419	properties/TimedMode.xml
+15243	89	1654803372	2943388	419	properties/TimedMode.xml
+15296	90	1662859265	2943609	419	properties/TimedMode.xml
+15349	91	1670915158	2943849	419	properties/TimedMode.xml
+15402	92	1678971051	2944074	419	properties/TimedMode.xml
+15455	93	1687030004	2944303	419	properties/TimedMode.xml
+15508	94	1695085897	2944519	419	properties/TimedMode.xml
+15560	95	1703141790	2944741	419	properties/TimedMode.xml
+15613	96	1711197683	2944963	419	properties/TimedMode.xml
+15666	97	1719253576	2945187	419	properties/TimedMode.xml
+15719	98	1727309469	2945416	419	properties/TimedMode.xml
+15772	99	1735368422	2945646	419	properties/TimedMode.xml
+15825	100	1743424338	2945870	419	properties/TimedMode.xml
+15878	101	1751480254	2946099	419	properties/TimedMode.xml
+15931	102	1759536147	2946320	419	properties/TimedMode.xml
+15984	103	1767592040	2946550	419	properties/TimedMode.xml
+16037	104	1775647933	2946779	419	properties/TimedMode.xml
+16090	105	1783705824	2947024	419	properties/TimedMode.xml
+16143	106	1791761717	2947246	419	properties/TimedMode.xml
+16196	107	1799817618	2947471	419	properties/TimedMode.xml
+16249	108	1807873511	2947695	419	properties/TimedMode.xml
+16302	109	1815929404	2947925	419	properties/TimedMode.xml
+16355	110	1823985297	2948149	419	properties/TimedMode.xml
+21134	111	2519022664	2967355	419	properties/TimedMode.xml
+21148	112	2523929627	2967499	419	properties/TimedMode.xml
+21161	113	2528802477	2967573	419	properties/TimedMode.xml
+21173	114	2533674078	2967645	419	properties/TimedMode.xml
+21186	115	2538842638	2967721	419	properties/TimedMode.xml
+21199	116	2544011186	2967797	419	properties/TimedMode.xml
+21212	117	2549178478	2967870	419	properties/TimedMode.xml
+21226	118	2554842499	2967948	419	properties/TimedMode.xml
+21245	119	2560506506	2968026	419	properties/TimedMode.xml
+21258	120	2566169260	2968102	419	properties/TimedMode.xml
+21272	121	2572215872	2968181	419	properties/TimedMode.xml
+21285	122	2578262473	2968260	419	properties/TimedMode.xml
+21299	123	2584307818	2968337	419	properties/TimedMode.xml
+21313	124	2590558594	2968417	419	properties/TimedMode.xml
+21327	125	2596809359	2968496	419	properties/TimedMode.xml
+21340	126	2603058868	2968574	419	properties/TimedMode.xml
+21354	127	2609393183	2968654	419	properties/TimedMode.xml
+21367	128	2615727464	2968733	419	properties/TimedMode.xml
+21381	129	2622060489	2968810	419	properties/TimedMode.xml
+21394	130	2628425935	2968888	419	properties/TimedMode.xml
+21687	131	2662536026	2980689	467	images/sharedui_maplex_warp_.gif
+22081	132	2712071927	3000810	536	images/replay/bigbadge_ninja_.gif
+22409	133	2754710365	3023312	619	images/sharedui_bg_book2_.png
+22725	134	2794235277	3048511	696	images/tutorial/portrait_herbert_.jpg
+23085	135	2858822593	3064692	755	images/effects/statustext_powerup_.gif
+23385	136	2904564230	3085055	823	images/board/gravestone_.gif
+23660	137	2948058505	3097738	859	images/books/ui_enterbutton_.gif
+24043	138	2996683906	3110410	906	sounds/v_dontleaveme.ogg
+24516	139	3027788788	3121699	966	sounds/v_crazydelicious.ogg
+24992	140	3059030998	3128993	1002	sounds/vo_annihilated.ogg
+25400	141	3089704479	3137727	1035	images/tiles/glint_amethyst_.gif
+25793	142	3149134744	3165988	1111	images/books/book0/iconmask9_.png
+26179	143	3199287189	3200148	1218	images/books/book5/iconmask7_.png
+26600	144	3244424313	3265359	1328	data/compressed_attribs.dat
+27075	145	3274468642	3471366	1328	data/compressed_attribs.dat
+27551	146	3304803197	3680032	1328	data/compressed_attribs.dat
+28029	147	3335072545	3884728	1328	data/compressed_attribs.dat
+28507	148	3365524215	4086392	1328	data/compressed_attribs.dat
+28988	149	3395848394	4295040	1328	data/compressed_attribs.dat
+29467	150	3426328290	4503615	1328	data/compressed_attribs.dat
+29948	151	3456770587	4715851	1328	data/compressed_attribs.dat
+30431	152	3487338728	4925315	1328	data/compressed_attribs.dat
+30907	153	3517425098	5141992	1328	data/compressed_attribs.dat
+31388	154	3547632480	5359975	1328	data/compressed_attribs.dat
+31870	155	3577869791	5564464	1328	data/compressed_attribs.dat
+32347	156	3608260154	5772769	1328	data/compressed_attribs.dat
+32824	157	3638834795	5980062	1328	data/compressed_attribs.dat
+33298	158	3669369325	6178826	1328	data/compressed_attribs.dat
+33774	159	3700057902	6375162	1328	data/compressed_attribs.dat
+34255	160	3729819929	6582309	1328	data/compressed_attribs.dat
+34738	161	3760060689	6798669	1328	data/compressed_attribs.dat
+35216	162	3790328267	7019606	1328	data/compressed_attribs.dat
+35697	163	3820660322	7240163	1328	data/compressed_attribs.dat
+36179	164	3851105410	7441732	1328	data/compressed_attribs.dat
+36672	165	3881766447	7647727	1328	data/compressed_attribs.dat
+37148	166	3911795774	7852465	1328	data/compressed_attribs.dat
+37630	167	3942307927	8066230	1328	data/compressed_attribs.dat
+38106	168	3972571705	8270218	1328	data/compressed_attribs.dat
+38583	169	4002931515	8471074	1328	data/compressed_attribs.dat
+39062	170	4033463800	8683001	1328	data/compressed_attribs.dat
+39539	171	4064061881	8886805	1328	data/compressed_attribs.dat
+40014	172	4094448387	9095564	1328	data/compressed_attribs.dat
+40490	173	4125045782	9297010	1328	data/compressed_attribs.dat
+40965	174	4155583007	9506874	1328	data/compressed_attribs.dat
+41446	175	4186003070	9715513	1328	data/compressed_attribs.dat
+41927	176	4216127244	9936281	1328	data/compressed_attribs.dat
+42412	177	4246211903	10145993	1328	data/compressed_attribs.dat
+42891	178	4276149995	10356489	1328	data/compressed_attribs.dat
+43452	179	4303811973	10539322	1328	data/compressed_attribs.dat
+43963	180	4331052504	10719028	1328	data/compressed_attribs.dat
+44448	181	4361110147	10929580	1328	data/compressed_attribs.dat
+44939	182	4390992023	11140887	1328	data/compressed_attribs.dat
+45418	183	4421016606	11348970	1328	data/compressed_attribs.dat
+45896	184	4451137106	11557089	1328	data/compressed_attribs.dat
+46374	185	4481286660	11768800	1328	data/compressed_attribs.dat
+46906	186	4509428662	11961533	1328	data/compressed_attribs.dat
+47395	187	4539272640	12162289	1328	data/compressed_attribs.dat
+47910	188	4568792624	12353592	1328	data/compressed_attribs.dat
+50820	189	4760478853	12574637	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+50860	190	4768952868	12574841	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+50900	191	4777435393	12575042	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+50940	192	4785893160	12575230	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+50983	193	4794339960	12575433	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51023	194	4802777937	12575609	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51062	195	4811232218	12575792	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51102	196	4819676023	12575962	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51142	197	4828110610	12576138	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51181	198	4836556393	12576321	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51220	199	4845004882	12576494	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51259	200	4853448777	12576669	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51298	201	4861822333	12576847	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51335	202	4870088494	12577010	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51369	203	4878159177	12577169	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51400	204	4886055619	12577320	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51429	205	4893752707	12577461	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51454	206	4901154079	12577588	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51478	207	4908486135	12577702	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51498	208	4915603182	12577816	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51517	209	4922651699	12577918	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51535	210	4929637305	12578017	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51552	211	4936579860	12578117	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51569	212	4943494650	12578210	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51586	213	4950384308	12578321	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51602	214	4957236610	12578414	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+51618	215	4964085622	12578504	1534	C:\ProgramData\PopCap Games\BWAVol2\users\lex.bwa
+53668	216	5127276076	12655687	1641	images/pam/images/minigames_lit_.gif
+54592	217	5204310068	12659124	1641	images/pam/images/minigames_lit_.gif
+55511	218	5280757274	12662570	1641	images/pam/images/minigames_lit_.gif
+56502	219	5356413614	12666049	1641	images/pam/images/minigames_lit_.gif
+57458	220	5431321804	12669506	1641	images/pam/images/minigames_lit_.gif
+58373	221	5505483854	12672940	1641	images/pam/images/minigames_lit_.gif
+59303	222	5578173882	12676446	1641	images/pam/images/minigames_lit_.gif
+60244	223	5651054170	12679922	1641	images/pam/images/minigames_lit_.gif
+61285	224	5724097357	12683371	1641	images/pam/images/minigames_lit_.gif
+62237	225	5797282822	12686866	1641	images/pam/images/minigames_lit_.gif
+63189	226	5870533714	12690335	1641	images/pam/images/minigames_lit_.gif
+64140	227	5943938986	12693839	1641	images/pam/images/minigames_lit_.gif
+65115	228	6017483454	12697315	1641	images/pam/images/minigames_lit_.gif
+66072	229	6091173189	12700841	1641	images/pam/images/minigames_lit_.gif
+67021	230	6164857513	12704313	1641	images/pam/images/minigames_lit_.gif
+68046	231	6240928879	12707983	1641	images/pam/images/minigames_lit_.gif
+69044	232	6317272986	12711601	1641	images/pam/images/minigames_lit_.gif
+70059	233	6393735632	12715265	1641	images/pam/images/minigames_lit_.gif
+71087	234	6470123611	12718910	1641	images/pam/images/minigames_lit_.gif
+72093	235	6546710295	12722584	1641	images/pam/images/minigames_lit_.gif
+73099	236	6623350477	12726206	1641	images/pam/images/minigames_lit_.gif
+74137	237	6703199572	12730030	1641	images/pam/images/minigames_lit_.gif
+75559	238	6782349791	12733795	1641	images/pam/images/minigames_lit_.gif
+76633	239	6861716984	12737609	1641	images/pam/images/minigames_lit_.gif
+77706	240	6941321562	12741414	1641	images/pam/images/minigames_lit_.gif
+78795	241	7021083515	12745261	1641	images/pam/images/minigames_lit_.gif
+79871	242	7100947261	12749091	1641	images/pam/images/minigames_lit_.gif
+80934	243	7180988766	12752941	1641	images/pam/images/minigames_lit_.gif
+81996	244	7261121064	12756751	1641	images/pam/images/minigames_lit_.gif
+83100	245	7338093614	12760473	1641	images/pam/images/minigames_lit_.gif
+84116	246	7415013299	12764130	1641	images/pam/images/minigames_lit_.gif
+85153	247	7495045059	12767970	1641	images/pam/images/minigames_lit_.gif
+86169	248	7572026681	12771629	1641	images/pam/images/minigames_lit_.gif

@@ -1,0 +1,6 @@
+cargo:rerun-if-changed=build.rs
+cargo:rerun-if-changed=D:\Documents\BookWorm\android_port\tools\src/bin/host.rs
+cargo:rerun-if-changed=D:\Documents\BookWorm\android_port\work\a1\native/windows.obj
+cargo:rustc-link-arg-bin=host=D:\Documents\BookWorm\android_port\work\a1\native/windows.obj
+cargo:rerun-if-changed=D:\Documents\BookWorm\android_port\work\a2\native/windows.obj
+cargo:rustc-link-arg-bin=host=D:\Documents\BookWorm\android_port\work\a2\native/windows.obj

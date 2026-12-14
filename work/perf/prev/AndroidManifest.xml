@@ -1,0 +1,30 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ph.eendor.adventures.recomp" android:versionCode="3" android:versionName="0.2.0-local">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="true"/>
+    <application android:label="Bookworm Adventures" android:icon="@mipmap/adventures" android:roundIcon="@mipmap/adventures" android:hasCode="false" android:allowBackup="false"
+      android:extractNativeLibs="false" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <activity android:name="android.app.NativeActivity" android:exported="false" android:icon="@mipmap/adventures"
+          android:screenOrientation="fullUser"
+          android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|density|uiMode">
+            <meta-data android:name="android.app.lib_name" android:value="adventures"/>
+        </activity>
+        <activity-alias android:name=".Adventures" android:targetActivity="android.app.NativeActivity" android:icon="@mipmap/adventures"
+          android:label="Bookworm Adventures" android:exported="true">
+            <meta-data android:name="android.app.lib_name" android:value="adventures"/>
+            <meta-data android:name="android.app.func_name" android:value="OpenVolumeOne"/>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".VolumeTwo" android:targetActivity="android.app.NativeActivity" android:icon="@mipmap/adventures"
+          android:label="Bookworm Adventures Vol. 2" android:exported="true">
+            <meta-data android:name="android.app.lib_name" android:value="adventures"/>
+            <meta-data android:name="android.app.func_name" android:value="OpenVolumeTwo"/>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

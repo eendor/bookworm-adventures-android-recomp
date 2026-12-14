@@ -1,0 +1,2 @@
+a2 original entry 0x696030, operations 34798064467, imports 15712582, last KERNEL32.dll!WaitForMultipleObjects, EIP 0x4db856, elapsed 350.7119424s, result Err(Blocked(4db856))
+registers [5dcf584, 820000, 7e0, 0, 1eff040, 1eff14c, bf6fe00, 10000] stack [5e15380, 7054fc, bf6a340, 4324a147, 0, 3f800000, 4325947b, 0, 0]

@@ -1,0 +1,10 @@
+DefineFontName { id: 133, name: "Blambot Pro Bold", copyright_info: "(C)2001 Nate Piekos.  www.blambot.com" }
+DefineFontName { id: 187, name: "Blambot Pro", copyright_info: "(C)2001 Nate Piekos.  www.blambot.com" }
+DefineFontName { id: 67, name: "Cooper Black", copyright_info: "Data copyright \xc2\xa9 URW Software & Type GmbH., additional data copyright
+JpegTables([])
+clip=0 f=0 Play GetUrl(GetUrl { url: "FSCommand:ready", target: "" }) End
+clip=0 f=174 Stop GetUrl(GetUrl { url: "FSCommand:done", target: "" }) End
+clip=100 f=60 Stop End
+clip=168 f=54 Stop End
+clip=199 f=30 Stop End
+clip=97 f=32 Stop End
