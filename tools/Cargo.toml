@@ -1,0 +1,22 @@
+[package]
+name = "adventure-lift"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+capstone = { version = "0.13", default-features = false, features = ["std", "full"] }
+goblin = { version = "0.10", default-features = false, features = ["std", "pe32", "pe64"] }
+sha2 = "0.10"
+object = { version = "0.37", default-features = false, features = ["write", "coff", "elf", "std"] }
+adventure-runtime = { path = "../runtime" }
+hayro-jpeg2000 = { version = "=0.6.0", default-features = false, features = ["std"], optional = true }
+png = "=0.18.1"
+
+[features]
+atlas = ["dep:hayro-jpeg2000"]
+
+[[bin]]
+name = "atlases"
+path = "src/bin/atlases.rs"
+required-features = ["atlas"]

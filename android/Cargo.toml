@@ -1,0 +1,14 @@
+[package]
+name = "adventure-android"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "adventures"
+crate-type = ["cdylib"]
+path = "lib.rs"
+
+[dependencies]
+adventure-runtime = { path = "../runtime" }
+jni-sys = "=0.3.1"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The 574x800 cover stays untouched. Fit width to the 108 dp layer; center
+     pixel (290,416) in the visible mask, preserving the printed proportions. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="-0.52%" android:insetRight="0.52%"
+    android:insetTop="-22.47%" android:insetBottom="-16.90%">
+    <bitmap android:src="@drawable/wordy_cover" android:gravity="fill"
+        android:filter="true" android:antialias="true"/>
+</inset>
