@@ -16,7 +16,7 @@ deliberate exceptions:
   They are reproducible build artifacts, not source. The downloadable
   Android packages are published instead as **GitHub Release assets** (see
   Releases, tag `apks-2026-12-14`): `Bookworm-Adventures-v0.3-arm64.apk`
-  (494 MB) and `Bookworm-Adventures-1-and-2-arm64.apk` (460 MB).
+  (494 MB). The older `1-and-2` APK was removed from the Release as buggy.
 - **Original game asset packs** (`.bwa` / `.bwm` / `.bwi` / `.pak`).
   The games are commercial PopCap titles — supply your own legally owned
   copies locally if you want to build a playable app; nothing here grants
