@@ -1,53 +1,86 @@
-# Bookworm Adventures — Android recompilation
+# Bookworm Adventures for Android
 
-Personal hobby port of *Bookworm Adventures* and *Bookworm Adventures Vol. 2*
-for Android/ARM64, built by static recompilation of the original x86 engine
-with Capstone, with a checked Rust runtime for Win32/DirectDraw/DirectSound
-semantics and a whole-function C backend compiled per target.
+One APK includes *Bookworm Adventures* and *Bookworm Adventures Vol. 2*.
+Choose a volume when you open the app. Each game keeps its own progress and
+graphics settings.
+
+**[Download v1.0.0 for Android ARM64](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.0/Bookworm-Adventures-v1.0.0-arm64.apk)** · [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.0)
+
+## Install or update
+
+- **Requirements:** Android 8.0 or newer (API 26+) with a 64-bit ARM system
+  (`arm64-v8a`). In-game 3D requires a working hardware OpenGL ES driver.
+- **First install:** Open `Bookworm-Adventures-v1.0.0-arm64.apk` on your
+  device and follow Android's install prompts.
+- **Updating:** In the game, choose **Menu → Quit to Main Menu** to save.
+  Open the new APK and choose **Update**. **Do not uninstall the old app or
+  clear its data.** Both can erase your local saves. Android may reject an
+  update if the installed APK was signed with a different key.
+
+## If Vol. 2 runs slowly
+
+Open **Vol. 2**, tap **Options** in the bottom-left corner of its main menu,
+and turn on **3-D Acceleration** if it's off. Enabling it in the first game
+doesn't change Vol. 2. If you switch between games, check each one separately.
+
+## What's new in v1.0.0
+
+- Both games can use OpenGL ES to render the original engine's Direct3D 7
+  draws, including translucent sprites and effects. The app checks the GPU
+  before offering hardware acceleration.
+- The renderer reuses textures within a fixed memory budget. It refreshes
+  changed textures instead of uploading every sprite on every draw.
+
+The performance target is **60 FPS**. Frame rates vary by device, graphics
+driver and scene. Desktop tests ran both games through GPU-rendered battles
+and verified that skipping the Vol. 2 introduction reached the first battle,
+including early repeated taps and a late skip. These checks don't establish
+compatibility with every Android device.
+
+## Display controls
+
+Play in either landscape direction. The game keeps its original proportions
+by default. Turn on **Stretch** below the volume buttons to fill a wider
+screen. The launcher remembers this setting for both games. Tap briefly
+with two fingers to show or hide Android's status and navigation bars.
 
 ## About this repository
 
-This repository now contains the full local project tree — source, generated
-backend, host tools, build output, test evidence and screenshots — with three
-deliberate exceptions:
+This hobby port statically recompiles the original x86 engine with Capstone.
+A Rust runtime handles Win32, DirectDraw and DirectSound, and a C backend
+compiles whole functions for each target.
 
-- **Files over GitHub's 100 MB per-file git limit** (53 files, ~10.1 GB,
-  mostly duplicate `.exe`/`.ap_` build outputs in `target/` and `work/`).
-  The Android APK is available from [GitHub Releases](https://github.com/eendor/bookworm-adventures-android-recomp/releases/latest).
-- **Original game asset packs** (`.bwa` / `.bwm` / `.bwi` / `.pak`).
-  The games are commercial PopCap titles — supply your own legally owned
-  copies locally if you want to build a playable app; nothing here grants
-  any rights in them.
-- **The local signing key** (`*.p12`). Never commit a signing identity to a
-  public repository; the packager refuses to rotate it silently.
+**Source status:** The v1.0.0 APK was built separately from this public
+source snapshot. The tagged source does not include all of the APK's runtime
+changes. The build notes below describe the public tree and won't reproduce
+the release APK on their own.
 
+The repository excludes:
+
+- Files over GitHub's 100 MB per-file limit, mostly duplicate build outputs.
+- Original game asset packs (`.bwa`, `.bwm`, `.bwi`, `.pak`). These are
+  commercial PopCap titles. Supply your own legally owned copies for local
+  builds. This project grants no rights to the games or their assets.
+- The local signing key (`*.p12`). Keep signing identities private.
 
 ## Layout
 
-- `runtime/` — checked guest memory/CPU semantics, virtual filesystem,
+- `runtime/`: checked guest memory/CPU semantics, virtual filesystem,
   DirectDraw/DirectSound/BASS/music handling, aspect-ratio scaling,
   GPU presentation and the in-app volume chooser logic.
-- `android/` — NativeActivity app: one launcher icon, an in-app chooser for
+- `android/`: NativeActivity app: one launcher icon, an in-app chooser for
   Adventures / Vol. 2, Vulkan presentation (OpenGL ES and CPU fallbacks), AAudio output,
   landscape display and app-private saves.
-- `tools/` — offline host tools: IDA-listing input verification, Capstone
+- `tools/`: offline host tools: IDA-listing input verification, Capstone
   lifting, the per-block and whole-function (`turbo`) backends, host gates,
   boot benchmarks and the local APK packager.
-- `music_local/` — small standalone music-bank helper crate.
-- `work/` — host-side working tree: generated backend, audit/evidence
+- `music_local/`: small standalone music-bank helper crate.
+- `work/`: host-side working tree: generated backend, audit/evidence
   screenshots, IDA databases (`.i64`) and listings (`.asm`). Original asset
   packs and executables over the 100 MB limit remain local-only (above).
-- `target/` — Rust build output (host tools and Android libraries).
+- `target/`: Rust build output (host tools and Android libraries).
 
-## Display controls in v0.7.4
-
-Hold the phone in either landscape direction. The whole game frame keeps
-its original proportions, with space on the sides of wider screens. Tap
-briefly with two fingers to show or hide Android's status and navigation
-bars. To fill the available area, turn on **Stretch** below the volume
-buttons. The launcher remembers this setting for both games.
-
-### Optional ARM64 loop optimization
+## Optional ARM64 loop optimization (v0.7.4 source)
 
 The local 0.7.4 build uses optimized objects for pixel loops. From the
 workspace root, run the following in PowerShell with `$clang` set to the
@@ -72,13 +105,7 @@ game copies you own (see `tools/src/bin/turbo.rs` and `native.rs`).
   expect a Windows host for the full pipeline.
 - The packager requires the existing local signing key. Back up any previous
   APK before packaging, as the tool uses a fixed output filename.
-- Progress saves use each game's own Menu → Quit To Main Menu flow; the app
-  then autosaves to app-private storage.
 
-## Testing
+## Earlier test results
 
-See `TESTED.md` for the off-device verification performed on 14 Dec 2026.
-
-## Download
-
-[Download v0.7.4 for Android ARM64](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v0.7.4/Bookworm-Adventures-v0.7.4-vulkan-arm64.apk) (501 MiB). Requires Android 9 or later.
+[TESTED.md](TESTED.md) covers the earlier off-device checks from December 14, 2026.
