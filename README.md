@@ -6,6 +6,12 @@ graphics settings.
 
 **[Download v1.0.0 for Android ARM64](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.0/Bookworm-Adventures-v1.0.0-arm64.apk)** · [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.0)
 
+**v1.0.0 now ships as Android build 23.** If you installed the original
+v1.0.0, download the APK again and follow the update steps below. The
+version name, filename and download link haven't changed.
+
+SHA-256 (build 23): `f4ed5d1f70bd04382d3dad7e45e7a6b19322a323bd9493706148eaed72ea6bcf`
+
 ## Install or update
 
 - **Requirements:** Android 8.0 or newer (API 26+) with a 64-bit ARM system
@@ -17,13 +23,27 @@ graphics settings.
   clear its data.** Both can erase your local saves. Android may reject an
   update if the installed APK was signed with a different key.
 
-## If Vol. 2 runs slowly
+## What changed in build 23
 
-Open **Vol. 2**, tap **Options** in the bottom-left corner of its main menu,
-and turn on **3-D Acceleration** if it's off. Enabling it in the first game
-doesn't change Vol. 2. If you switch between games, check each one separately.
+- **Vol. 2 chapter transition:** Fixed a crash when the first boss fight
+  ran out of memory. The app now saves progress when the game finishes
+  writing a profile. Desktop tests confirmed that after finishing Chapter 1
+  and reopening the save, players can enter the first battle in Chapter 2,
+  *Old MacDonald Owns a Farm*.
+- **Vol. 2 graphics:** Tutorial lines now render on the GPU instead of
+  causing the game to switch off 3D mid-battle.
+- **Both games:** Tapping **Click here to change users** now opens the
+  player list without closing the game. **New** creates a separate profile.
+  It doesn't rename your existing one.
 
-## What's new in v1.0.0
+## Check 3D acceleration
+
+Vol. 2 now defaults to 3D when the hardware and in-game graphics tests pass.
+If you turned it off, the game remembers that choice. To turn it back on,
+tap **Options** in the bottom-left corner of the Vol. 2 main menu and
+enable **3-D Acceleration**. Each volume has its own setting.
+
+## Graphics and performance
 
 - Both games can use OpenGL ES to render the original engine's Direct3D 7
   draws, including translucent sprites and effects. The app checks the GPU
