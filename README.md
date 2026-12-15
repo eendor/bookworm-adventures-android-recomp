@@ -13,10 +13,7 @@ deliberate exceptions:
 
 - **Files over GitHub's 100 MB per-file git limit** (53 files, ~10.1 GB,
   mostly duplicate `.exe`/`.ap_` build outputs in `target/` and `work/`).
-  They are reproducible build artifacts, not source. The downloadable
-  Android packages are published instead as **GitHub Release assets** (see
-  Releases, tag `apks-2026-12-14`): `Bookworm-Adventures-v0.3-arm64.apk`
-  (494 MB). The older `1-and-2` APK was removed from the Release as buggy.
+  The Android APK is available from [GitHub Releases](https://github.com/eendor/bookworm-adventures-android-recomp/releases/latest).
 - **Original game asset packs** (`.bwa` / `.bwm` / `.bwi` / `.pak`).
   The games are commercial PopCap titles — supply your own legally owned
   copies locally if you want to build a playable app; nothing here grants
@@ -28,11 +25,11 @@ deliberate exceptions:
 ## Layout
 
 - `runtime/` — checked guest memory/CPU semantics, virtual filesystem,
-  DirectDraw/DirectSound/BASS/music handling, screenshot-based portrait
-  layouts, GPU presentation and the in-app volume chooser logic.
+  DirectDraw/DirectSound/BASS/music handling, aspect-ratio scaling,
+  GPU presentation and the in-app volume chooser logic.
 - `android/` — NativeActivity app: one launcher icon, an in-app chooser for
-  Adventures / Vol. 2, OpenGL ES presentation (CPU fallback), AAudio output,
-  immersive fullscreen and app-private saves (kept in code, not in the repo).
+  Adventures / Vol. 2, Vulkan presentation (OpenGL ES and CPU fallbacks), AAudio output,
+  landscape display and app-private saves.
 - `tools/` — offline host tools: IDA-listing input verification, Capstone
   lifting, the per-block and whole-function (`turbo`) backends, host gates,
   boot benchmarks and the local APK packager.
@@ -41,6 +38,28 @@ deliberate exceptions:
   screenshots, IDA databases (`.i64`) and listings (`.asm`). Original asset
   packs and executables over the 100 MB limit remain local-only (above).
 - `target/` — Rust build output (host tools and Android libraries).
+
+## Display controls in v0.7.4
+
+Hold the phone in either landscape direction. The whole game frame keeps
+its original proportions, with space on the sides of wider screens. Tap
+briefly with two fingers to show or hide Android's status and navigation
+bars. To fill the available area, turn on **Stretch** below the volume
+buttons. The launcher remembers this setting for both games.
+
+### Optional ARM64 loop optimization
+
+The local 0.7.4 build uses optimized objects for pixel loops. From the
+workspace root, run the following in PowerShell with `$clang` set to the
+NDK's `clang.exe` path. Regenerate the objects after changing the translated
+C inputs. Omit the environment variable to use the ordinary archives.
+
+```powershell
+python tools/arm64_loops.py $clang target/guarded-loops
+if ($LASTEXITCODE -ne 0) { throw 'Loop compilation failed' }
+$env:ADVENTURES_LOOP_OBJECTS = (Resolve-Path target/guarded-loops/objects.txt).Path
+cargo build --release -p adventure-android --target aarch64-linux-android
+```
 
 ## Building
 
@@ -51,8 +70,8 @@ game copies you own (see `tools/src/bin/turbo.rs` and `native.rs`).
 - Builds were done on Windows (MSVC host tools) and with the NDK clang for
   `aarch64-linux-android`; `runtime/build.rs` uses Win32 locale APIs, so
   expect a Windows host for the full pipeline.
-- The packager refuses to overwrite an existing APK and never rotates the
-  local signing identity silently.
+- The packager requires the existing local signing key. Back up any previous
+  APK before packaging, as the tool uses a fixed output filename.
 - Progress saves use each game's own Menu → Quit To Main Menu flow; the app
   then autosaves to app-private storage.
 
@@ -62,7 +81,4 @@ See `TESTED.md` for the off-device verification performed on 14 Dec 2026.
 
 ## Download
 
-Pre-built APKs are attached to the GitHub Release
-[apks-2026-12-14](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/apks-2026-12-14)
-rather than committed to git, because each APK exceeds GitHub's 100 MB
-per-file limit for repository contents.
+[Download v0.7.4 for Android ARM64](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v0.7.4/Bookworm-Adventures-v0.7.4-vulkan-arm64.apk) (501 MiB). Requires Android 9 or later.

@@ -52,7 +52,7 @@ impl Cpu{
     pub fn fp_store(&mut self,a:Arg,integer:bool,pop:bool)->R<()>{
         let x=self.fp.get(0);
         if a.kind()==3{self.fp.set(a.base(),x)}else if a.kind()==2{
-            let p=self.addr(a);let y=self.fp.round(x);
+            let p=self.addr(a);let y=if integer{self.fp.round(x)}else{x};
             match(a.n(),integer){
                 (2,true)=>self.mem.load(p,&(if (-32768.0..32768.0).contains(&y){y as i16}else{i16::MIN}).to_le_bytes())?,
                 (4,true)=>self.mem.load(p,&(if (-2147483648.0..2147483648.0).contains(&y){y as i32}else{i32::MIN}).to_le_bytes())?,

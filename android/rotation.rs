@@ -1,31 +1,16 @@
-//! App-local rotation request, issued only by the UI-thread two-finger hold.
-//! No write to Android's system auto-rotate setting and no activity restart.
+//! Android system bar visibility. Orientation is set in the manifest.
 use super::Activity;
 use jni_sys::{JNIEnv,jobject,jvalue};
 use std::ffi::CStr;
-pub unsafe fn request(activity:*mut Activity,orientation:i32)->bool{
-    if activity.is_null()||!matches!(orientation,6|7|13){return false}
-    let env=(*activity).env.cast::<JNIEnv>();let obj=(*activity).clazz as jobject;
-    if env.is_null()||(*env).is_null()||obj.is_null(){return false}
-    let j=&**env;
-    let (Some(class),Some(lookup),Some(call),Some(drop_ref),Some(check),Some(clear))=
-        (j.GetObjectClass,j.GetMethodID,j.CallVoidMethodA,j.DeleteLocalRef,j.ExceptionCheck,j.ExceptionClear)else{return false};
-    if check(env)!=0{return false}
-    let cls=class(env,obj);
-    if cls.is_null(){if check(env)!=0{clear(env)}return false}
-    let method=lookup(env,cls,c"setRequestedOrientation".as_ptr(),c"(I)V".as_ptr());
-    if !method.is_null(){call(env,obj,method,&jvalue{i:orientation})}
-    let failed=check(env)!=0;
-    if failed{clear(env)}
-    drop_ref(env,cls);
-    !failed&&!method.is_null()
-}
 
-/// Sticky immersive mode: the system bars and gesture handle stay hidden, so a
-/// tap near the bottom edge cannot reach the window or recents buttons.
+extern "C"{fn ANativeActivity_setWindowFlags(activity:*mut Activity,add:u32,remove:u32);}
+/// The fullscreen theme sets a window flag independently of decor visibility.
 /// Call only from the UI thread.
-pub unsafe fn immersive(activity:*mut Activity){
+pub unsafe fn system_bars(activity:*mut Activity,visible:bool){
     if activity.is_null(){return}
+    const FULLSCREEN:u32=0x400;
+    let (add,remove)=if visible{(0,FULLSCREEN)}else{(FULLSCREEN,0)};
+    ANativeActivity_setWindowFlags(activity,add,remove);
     let env=(*activity).env.cast::<JNIEnv>();let obj=(*activity).clazz as jobject;
     if env.is_null()||(*env).is_null()||obj.is_null(){return}
     let j=&**env;
@@ -47,7 +32,7 @@ pub unsafe fn immersive(activity:*mut Activity){
         if !cls.is_null(){
             let method=lookup(env,cls,c"setSystemUiVisibility".as_ptr(),c"(I)V".as_ptr());
             // stable layout | under navigation | under status | hide both | sticky
-            if !method.is_null(){call(env,view,method,&jvalue{i:0x1706})}
+            if !method.is_null(){call(env,view,method,&jvalue{i:if visible{0}else{0x1706}})}
             drop_ref(env,cls);
         }
     }

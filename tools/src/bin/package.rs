@@ -55,7 +55,7 @@ fn main()->Result<()>{
     if !source.is_file(){return Err("Build the Android target first".into())}
     fs::copy(source,&library)?;
     let cover=Path::new("android/res/drawable-nodpi/wordy_cover.jpg");
-    if sha256(&fs::read(cover)?)!="5c07065e26d8791e47a2f3ef92de3abb6316441eb17944486b8d817c18121391"{return Err("Unexpected cover".into())}
+    if sha256(&fs::read(cover)?)!="c49848df11bf03f8f2c9dea1b993264516b5c39714f91a25acf2eb09bea73b95"{return Err("Unexpected cover".into())}
     run(&build.join("aapt2.exe"),&["compile","--dir","android/res","-o","work/internal/icons.zip"])?;
     run(&build.join("aapt2.exe"),&["link","-o","work/internal/resources.ap_","--manifest","android/AndroidManifest.xml",
         "-I","D:/Programs/android-sdk/platforms/android-35/android.jar","-A","work/assets","-0","bwa","-0","bwi","-0","jpg","work/internal/icons.zip"])?;

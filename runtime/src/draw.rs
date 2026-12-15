@@ -20,8 +20,27 @@ use super::*;
 use crate::dx::*;
 const BUSY:u32=0x887601ae;const NO_KEY:u32=0x887600d7;const MISSING:u32=0x887600ff;
 const PRIMARY:u32=0x200;
-pub(crate) struct Draw{bpp:u32,window:u32,cooperative:u32}
-impl Default for Draw{fn default()->Self{Self{bpp:32,window:0,cooperative:0}}}
+pub(crate) struct Draw{bpp:u32,window:u32,cooperative:u32,last_blank:Option<(u64,u64)>}
+impl Default for Draw{fn default()->Self{Self{bpp:32,window:0,cooperative:0,last_blank:None}}}
+impl Draw{
+    // A slow frame can already have crossed its vblank while Android queued
+    // the buffer. Consume that interval once, never spin on repeated waits.
+    fn blank_delay(&mut self,us:u64,frame:u64,offset:u64,android:bool)->u64{
+        let period=16_667;
+        let phase=(us+period-offset)%period;
+        let late=android&&self.last_blank.is_some_and(|(at,old)|old!=frame&&us.saturating_sub(at)>=period);
+        let delay=if late{0}else{period-phase};
+        self.last_blank=Some((us+delay,frame));
+        delay
+    }
+}
+#[test]fn missed_blank_is_consumed_only_once(){
+    let mut d=Draw::default();
+    assert_eq!(d.blank_delay(15_000,1,0,true),1667);
+    assert_eq!(d.blank_delay(35_000,2,0,true),0);
+    assert_eq!(d.blank_delay(35_000,2,0,true),15001);
+    assert!(d.blank_delay(80_000,3,0,false)>0);
+}
 #[derive(Default,Clone,Copy)]
 pub(crate) struct Surface{
     pub data:u32,pub owned:bool,pub back:u32,pub clip:u32,
@@ -147,7 +166,8 @@ impl Process{
                 self.gui.width=w;self.gui.height=h;self.dx.draw.bpp=bpp;(n,0)}
             22=>{if !matches!(a!(1),1|4){return self.reply(3,NOTIMPL)}
                 let us=self.started.elapsed().as_micros()as u64;let offset=if a!(1)==1{0}else{1300};
-                std::thread::sleep(std::time::Duration::from_micros(16667-(us+16667-offset)%16667));(3,0)}
+                let delay=self.dx.draw.blank_delay(us,self.gui.frame,offset,cfg!(target_os="android"));
+                if delay>0{std::thread::sleep(std::time::Duration::from_micros(delay))}(3,0)}
             23=>{for a in [a!(2),a!(3)]{if a!=0{self.cpu.mem.write(a,4,0)?}}(4,0)}
             27 if v>=4=>{
                 let ptr=a!(1);if ptr==0||a!(2)&!1!=0{return self.reply(3,BAD)}

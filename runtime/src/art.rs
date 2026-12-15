@@ -11,7 +11,12 @@ pub(crate) struct Art {
     #[cfg(not(target_os="android"))]pub watching:Option<(u32,u32,String)>,
     #[cfg(not(target_os="android"))]pub imports:Vec<u64>,
 }
-struct Pixels { width:u32,height:u32,hash:[u8;32],checksum:u32,data:Vec<u8> }
+struct Pixels { width:u32,height:u32,hash:[u8;32],checksum:u32,data:std::sync::Arc<Vec<u8>>,
+    ready:std::sync::Arc<std::sync::OnceLock<Option<Vec<u8>>>> }
+fn inflate(data:&[u8],len:usize,checksum:u32)->Option<Vec<u8>>{
+    let bits=miniz_oxide::inflate::decompress_to_vec_with_limit(data,len).ok()?;
+    (bits.len()==len&&crc32fast::hash(&bits)==checksum).then_some(bits)
+}
 fn size(w:u32,h:u32)->Option<usize>{
     if w==0||h==0||w>8192||h>8192||w*h>16*1024*1024{return None} Some((4*w*h)as usize)
 }
@@ -42,11 +47,30 @@ impl Process{
             if n==0||n>1024||size(width,height).is_none()||len>64*1024*1024{return Err("art record dimensions".into())}
             let hash=take(&mut data,32)?.try_into().unwrap();let key=std::str::from_utf8(take(&mut data,n)?).map_err(|_|"bad cache path")?;
             if Files::key(key).as_deref()!=Some(key)||!matches!(key.rsplit('.').next(),Some("png"|"jpg"|"gif")){return Err("unsafe cache key".into())}
-            let item=Pixels{width,height,hash,checksum,data:take(&mut data,len)?.to_vec()};
+            let item=Pixels{width,height,hash,checksum,data:take(&mut data,len)?.to_vec().into(),ready:Default::default()};
             if entries.insert(key.to_owned(),item).is_some(){return Err("duplicate cache key".into())}
         }
         if !data.is_empty(){return Err("cache trailing bytes".into())}
         self.art.entries=entries;Ok(())
+    }
+    /// Warm small startup images on another core. A weak reference cancels
+    /// queued work when a volume exits or a synchronous decode wins the race.
+    pub fn warm_art(&self){
+        let mut remaining=32*1024*1024;
+        let mut jobs=Vec::new();
+        for rec in self.art.entries.values(){
+            let Some(len)=size(rec.width,rec.height) else{continue};
+            if len>128*1024||len>remaining{continue}
+            remaining-=len;
+            jobs.push((std::sync::Arc::downgrade(&rec.ready),std::sync::Arc::downgrade(&rec.data),len,rec.checksum));
+        }
+        let _=std::thread::Builder::new().name("image-warmup".into()).spawn(move||{
+            for (ready,data,len,checksum) in jobs{
+                if let (Some(slot),Some(bytes))=(ready.upgrade(),data.upgrade()){
+                    slot.get_or_init(||inflate(&bytes,len,checksum));
+                }
+            }
+        });
     }
     fn art_request(&self,pc:u32)->Option<(String,u32)>{
         let(a,ext)=match(self.entry,pc){
@@ -85,7 +109,7 @@ impl Process{
         let hash=Sha256::digest(source).into();let checksum=crc32fast::hash(bits);
         if let Some(old)=self.art.entries.get(&key){assert_eq!((old.hash,old.checksum,old.width,old.height),(hash,checksum,w,h),"unstable asset {key}");return}
         let data=miniz_oxide::deflate::compress_to_vec(bits,1);
-        self.art.raw+=n;self.art.entries.insert(key,Pixels{width:w,height:h,hash,checksum,data});
+        self.art.raw+=n;self.art.entries.insert(key,Pixels{width:w,height:h,hash,checksum,data:data.into(),ready:Default::default()});
     }
     pub(crate) fn image_decode(&mut self,pc:u32)->R<Option<u32>>{
         let Some((key,buf))=self.art_request(pc)else{return Ok(None)};
@@ -100,13 +124,15 @@ impl Process{
         let Some(bytes)=self.files.assets.get(&key)else{return Ok(None)};
         if <[u8;32]>::from(Sha256::digest(bytes))!=rec.hash{return Ok(None)}
         let(w,h)=(rec.width,rec.height);let len=size(w,h).unwrap();
-        let Ok(bits)=miniz_oxide::inflate::decompress_to_vec_with_limit(&rec.data,len)else{return Ok(None)};
-        if bits.len()!=len||crc32fast::hash(&bits)!=rec.checksum{return Ok(None)}
+        let ready=rec.ready.clone();
+        let Some(bits)=ready.get_or_init(||inflate(&rec.data,len,rec.checksum)).as_ref()else{return Ok(None)};
+        // Release the decoded copy after transfer, keeping the compressed data.
+        self.art.entries.get_mut(&key).unwrap().ready=Default::default();
         let pixels=self.heap_alloc(heap,len as u32,false)?;
         if pixels==0{return Ok(None)}
         let object=self.heap_alloc(heap,16,false)?;
         if object==0{self.dealloc(pixels);return Ok(None)}
-        self.cpu.mem.load(pixels,&bits)?;
+        self.cpu.mem.load(pixels,bits)?;
         for (i,value) in [v,w,h,pixels].into_iter().enumerate(){self.cpu.mem.write(object+4*i as u32,4,value)?}
         self.art.hits+=1;self.art.raw+=len;
         self.files.last_path=key;

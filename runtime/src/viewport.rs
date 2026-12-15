@@ -26,6 +26,18 @@ impl Pane{
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Viewport{panes:[Pane;8],width:i32,height:i32,gw:i32,gh:i32,anywhere:Option<(i32,i32)>}
 impl Viewport{
+    /// Android always displays one complete frame, even in a tall window.
+    pub fn fitted(w:i32,h:i32,content:[i32;4],gw:i32,gh:i32)->Self{
+        Self::for_area(w,h,content,gw,gh,Screen::Other,true)
+    }
+    pub fn display(w:i32,h:i32,content:[i32;4],gw:i32,gh:i32,stretch:bool)->Self{
+        let mut view=Self::fitted(w,h,content,gw,gh);
+        if stretch&&view.gw>0{view.panes[0].dst=Self::content_rect(w,h,content)}
+        view
+    }
+    fn content_rect(w:i32,h:i32,[l,t,r,b]:[i32;4])->Rect{
+        if l>=0&&t>=0&&r<=w&&b<=h&&r>l&&b>t{Rect::new(l,t,r-l,b-t)}else{Rect::new(0,0,w,h)}
+    }
     pub fn new(w:i32,h:i32,gw:i32,gh:i32,fit:bool)->Self{
         Self::for_area(w,h,[0,0,w,h],gw,gh,Screen::Other,fit)
     }
@@ -33,17 +45,16 @@ impl Viewport{
         Self::for_area(w,h,[0,0,w,h],gw,gh,classify(pixels,Screen::Other),fit)
     }
     pub fn battle(pixels:&[u32])->bool{crate::screens::battle(pixels,10)}
-    /// Landscape fills the screen. Portrait never distorts the game: each known
-    /// screen becomes one column of panels at their original proportions.
+    /// Keep a single frame proportional, including on wide displays.
+    /// Portrait can also arrange recognized screens into a column of panels.
     pub fn for_area(w:i32,h:i32,insets:[i32;4],gw:i32,gh:i32,screen:Screen,fit:bool)->Self{
         if ![w,h,gw,gh].into_iter().all(|n|(1..=32768).contains(&n)){return Self::default()}
-        let [l,t,r,b]=insets;
-        let area=if l>=0&&t>=0&&r<=w&&b<=h&&r>l&&b>t{Rect::new(l,t,r-l,b-t)}else{Rect::new(0,0,w,h)};
+        let area=Self::content_rect(w,h,insets);
         let portrait=area.w<area.h;
         let mut panes=[Pane::default();8];let mut anywhere=None;
         let rows=if portrait&&!fit&&area.h>=64&&area.w>=32&&gw==800&&gh==600{screen.rows()}else{Vec::new()};
         if rows.is_empty(){
-            panes[0]=Pane::new(Rect::new(0,0,gw,gh),if fit||portrait{area.fit(gw,gh)}else{area});
+            panes[0]=Pane::new(Rect::new(0,0,gw,gh),area.fit(gw,gh));
         }else{
             let tall=|cw:i32,(s,share,stretch):([i32;4],i32,i32)|cw*share/1000*s[3]/s[2]*stretch/1000;
             let height=|cw:i32,row:&Vec<([i32;4],i32,i32)>|row.iter().map(|&part|tall(cw,part)).max().unwrap_or(0);
@@ -152,10 +163,9 @@ impl Viewport{
         true
     }
 }
-/// Android two-contact gesture. A tap switches Fit; a hold requests only
-/// that game's orientation. Never convert the final finger-up into a click.
-#[derive(Clone,Copy,Debug,PartialEq,Eq)]pub enum ScreenCommand{Pass,Consume,Fit,Rotate(i32)}
-#[derive(Default)]pub struct ScreenGesture{started:Option<u64>,mode:u8,consuming:bool}
+/// A short two-finger tap toggles system bars. Consume the final lift.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]pub enum ScreenCommand{Pass,Consume,Fit}
+#[derive(Default)]pub struct ScreenGesture{started:Option<u64>,consuming:bool}
 impl ScreenGesture{
     pub fn cancel(&mut self){self.started=None;self.consuming=false}
     pub fn input(&mut self,action:u8,count:usize,ms:u64)->ScreenCommand{
@@ -167,9 +177,7 @@ impl ScreenGesture{
         }
         if !self.consuming{return Pass}
         if action==6&&count==2{if let Some(t)=self.started.take(){
-            return if ms.saturating_sub(t)<700{Fit}else{
-                let mode=[6,7,13][self.mode as usize];self.mode=(self.mode+1)%3;Rotate(mode)
-            }
+            return if ms.saturating_sub(t)<700{Fit}else{Consume}
         }}
         if matches!(action,1|3){self.cancel()}Consume
     }
@@ -218,6 +226,15 @@ impl TouchMap{
         for (x,y,k) in [(288,291,0x100400),(300,302,0x1071a4),(301,306,0x082839),(290,336,0x313841),(290,400,0x314041),(305,535,0x001420),(297,543,0x9cced5),(279,579,0x94c2cd),(283,588,0x839da4),(727,563,0x9cced5),(558,565,0x8bc2cd),(792,596,0x293839)]{p[y*800+x]=0xff000000|k}
         p
     }
+    #[test]fn wide_display_keeps_frame_and_touches_aligned(){
+        for fit in [false,true]{
+            let v=Viewport::for_area(2340,1080,[60,0,2280,1080],800,600,Screen::Battle,fit);
+            assert_eq!(v.hit(449,540),None);
+            assert_eq!(v.hit(450,0),Some((0,0)));
+            assert_eq!(v.hit(1889,1079),Some((799,599)));
+            assert_eq!(v.hit(1890,540),None);
+        }
+    }
     #[test]fn portrait_keeps_proportions(){
         use Screen::*;
         for(w,h)in [(1080,2400),(360,800),(1000,1500)]{
@@ -231,12 +248,24 @@ impl TouchMap{
                 }
             }
         }
-    }    #[test]fn manual_rotation_sequence(){
+    }
+    #[test]fn stretch_maps_full_content_without_overlapping_system_bars(){
+        let view=Viewport::display(2400,1080,[60,0,2340,1080],800,600,true);
+        assert_eq!(view.hit(60,0),Some((0,0)));
+        assert_eq!(view.hit(2339,1079),Some((799,599)));
+        assert_eq!(view.hit(2340,540),None);
+        assert_eq!(Viewport::display(2400,1080,[60,0,2340,1080],800,600,false).hit(60,0),None);
+    }
+    #[test]fn tall_android_window_keeps_one_frame(){
+        let v=Viewport::fitted(1080,2340,[0;4],800,600);
+        assert_eq!(v.panels().collect::<Vec<_>>(),[([0,0,800,600],[0,765,1080,810])]);
+    }
+    #[test]fn only_short_two_finger_taps_toggle_bars(){
         let mut swipe=ScreenGesture::default();
         use ScreenCommand::*;
-        for mode in [6,7,13,6]{
+        {
             assert_eq!(swipe.input(0,1,10),Pass);assert_eq!(swipe.input(5,2,100),Consume);
-            assert_eq!(swipe.input(2,2,400),Consume);assert_eq!(swipe.input(6,2,910),Rotate(mode));
+            assert_eq!(swipe.input(2,2,400),Consume);assert_eq!(swipe.input(6,2,910),Consume);
             assert_eq!(swipe.input(1,1,950),Consume);
         }
         swipe.input(0,1,0);swipe.input(5,2,180);assert_eq!(swipe.input(6,2,250),Fit);

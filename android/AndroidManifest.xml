@@ -1,11 +1,11 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ph.eendor.adventures.recomp" android:versionCode="14" android:versionName="0.7.1-local">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ph.eendor.adventures.recomp" android:versionCode="17" android:versionName="0.7.4-vulkan-local">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="true"/>
     <application android:label="Bookworm Adventures" android:icon="@mipmap/adventures" android:roundIcon="@mipmap/adventures" android:hasCode="false" android:resizeableActivity="false" android:allowBackup="false"
       android:extractNativeLibs="false" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <profileable android:shell="true"/>
         <activity android:name="android.app.NativeActivity" android:exported="true" android:label="Bookworm Adventures"
-          android:screenOrientation="fullUser" android:launchMode="singleTask"
+          android:screenOrientation="sensorLandscape" android:launchMode="singleTask"
           android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|density|uiMode">
             <meta-data android:name="android.app.lib_name" android:value="adventures"/>
             <intent-filter>

@@ -3,12 +3,14 @@
 #![cfg(target_os="android")]
 mod audio;
 mod gl;
+mod vulkan;
+use adventure_runtime::chooser::Choice;
 mod rotation;
 use adventure_runtime::{ScreenCommand,ScreenGesture};
 mod save;
 #[path="../work/a1/turbo/mod.rs"] mod volume_one;
 #[path="../work/a2/turbo/mod.rs"] mod volume_two;
-use adventure_runtime::{Cpu,Process,R,Contact,ScreenLatch,TouchMap,Viewport,chooser::Chooser};
+use adventure_runtime::{Cpu,Process,R,Contact,TouchMap,Viewport,chooser::Chooser};
 use std::time::Instant;
 use std::os::fd::FromRawFd;
 use std::ffi::{c_char,c_void,CString};
@@ -57,7 +59,8 @@ extern "C"{
     fn __android_log_write(prio:i32,tag:*const c_char,body:*const c_char)->i32;
 }
 type Step=fn(&mut Cpu,u32)->R<u32>;
-#[derive(Default)]struct Surface{ptr:usize,redraw:bool,map:TouchMap,gesture:ScreenGesture,content:[i32;4],latch:ScreenLatch,back:Vec<u32>,backed:Option<(Viewport,Instant)>,
+#[derive(Default)]struct Surface{ptr:usize,redraw:bool,map:TouchMap,gesture:ScreenGesture,content:[i32;4],back:Vec<u32>,backed:Option<(Viewport,Instant)>,
+    vk:Option<Box<vulkan::Renderer>>,vk_disabled:bool,
     generation:u32,gpu:Option<(u32,gl::Gpu)>,software:bool}
 impl Surface{
     fn invalidate(&mut self,state:&Shared){
@@ -74,19 +77,26 @@ impl Shared{
     }
 }
 #[derive(Default)]struct Shared{
-    running:AtomicBool,done:AtomicBool,surface:Mutex<Surface>,touch:Mutex<Vec<Contact>>
+    stretch:AtomicBool,running:AtomicBool,done:AtomicBool,surface:Mutex<Surface>,touch:Mutex<Vec<Contact>>
 }
 struct Ui{activity:*mut Activity,shared:Arc<Shared>,worker:Option<JoinHandle<()>>,queue:Ptr}
 unsafe fn ui<'a>(a:*mut Activity)->&'a mut Ui{&mut*((*a).instance as *mut Ui)}
-unsafe extern "C" fn focus(a:*mut Activity,has:i32){if has!=0{rotation::immersive(a)}}
-unsafe extern "C" fn resume(a:*mut Activity){rotation::immersive(a);ui(a).shared.running.store(true,Ordering::Release)}
+unsafe extern "C" fn focus(a:*mut Activity,has:i32){
+    if has!=0{
+        let fit=ui(a).shared.surface.lock().unwrap().map.fit;
+        rotation::system_bars(a,fit)
+    }
+}
+unsafe extern "C" fn resume(a:*mut Activity){focus(a,1);ui(a).shared.running.store(true,Ordering::Release)}
 unsafe extern "C" fn pause(a:*mut Activity){let state=&ui(a).shared;state.running.store(false,Ordering::Release);state.surface.lock().unwrap().invalidate(state)}
 unsafe extern "C" fn destroy(a:*mut Activity){
     let mut state=Box::from_raw((*a).instance as *mut Ui);(*a).instance=std::ptr::null_mut();
     state.shared.done.store(true,Ordering::Release);
     if !state.queue.is_null(){AInputQueue_detachLooper(state.queue)}
     if let Some(j)=state.worker.take(){let _=j.join();}
-    let w=state.shared.surface.lock().unwrap().ptr;if w!=0{ANativeWindow_release(w as Ptr)}
+    let mut surface=state.shared.surface.lock().unwrap();
+    surface.vk=None;
+    if surface.ptr!=0{ANativeWindow_release(surface.ptr as Ptr)}
 }
 unsafe extern "C" fn config(a:*mut Activity){
     let state=&ui(a).shared;let mut s=state.surface.lock().unwrap();
@@ -99,12 +109,17 @@ unsafe extern "C" fn content(a:*mut Activity,r:*const [i32;4]){
 }
 unsafe extern "C" fn window(a:*mut Activity,w:Ptr){
     let state=&ui(a).shared;let mut s=state.surface.lock().unwrap();s.invalidate(state);if s.ptr!=w as usize{
+        s.vk=None;
         if s.ptr!=0{ANativeWindow_release(s.ptr as Ptr)}
         ANativeWindow_acquire(w);s.ptr=w as usize;s.generation+=1;ANativeWindow_setBuffersGeometry(w,0,0,1);
     }s.redraw=true;
 }
 unsafe extern "C" fn removed(a:*mut Activity,w:Ptr){
-    let state=&ui(a).shared;let mut s=state.surface.lock().unwrap();if w as usize==s.ptr{s.gesture.cancel();s.content=[0;4];s.invalidate(state);ANativeWindow_release(w);s.ptr=0;s.generation+=1;}
+    let state=&ui(a).shared;let mut s=state.surface.lock().unwrap();if w as usize==s.ptr{
+        s.gesture.cancel();s.content=[0;4];s.invalidate(state);
+        s.vk=None;
+        ANativeWindow_release(w);s.ptr=0;s.generation+=1;
+    }
 }
 unsafe extern "C" fn attach(a:*mut Activity,q:Ptr){
     let state=ui(a);state.queue=q;AInputQueue_attachLooper(q,ALooper_forThread(),-1,input,(*a).instance)
@@ -127,24 +142,47 @@ unsafe extern "C" fn input(_:i32,_:i32,data:Ptr)->i32{
                 let command=surface.gesture.input(action,AMotionEvent_getPointerCount(e),ms);
                 if command!=ScreenCommand::Pass{
                     if let Some(c)=surface.map.cancel(){state.shared.push(c)}
-                    drop(surface);
-                    if let ScreenCommand::Rotate(mode)=command{
-                        if !rotation::request(state.activity,mode){__android_log_write(5,c"Adventures".as_ptr(),c"Orientation request failed".as_ptr());}
+                    if command==ScreenCommand::Fit{
+                        surface.map.fit=!surface.map.fit;
+                        surface.invalidate(&state.shared);
                     }
+                    let fit=surface.map.fit;
+                    drop(surface);
+                    if command==ScreenCommand::Fit{rotation::system_bars(state.activity,fit)}
                     AInputQueue_finishEvent(q,e,1);continue
                 }
-                let before=surface.map.fit;
                 let contacts=if x.is_finite()&&y.is_finite(){surface.map.motion(action,x.floor()as i32,y.floor()as i32,ms)}else{surface.map.cancel().into_iter().collect()};
                 for c in contacts{state.shared.push(c)}
-                if before!=surface.map.fit{surface.invalidate(&state.shared)}
                 handled=1
             }
         }
         AInputQueue_finishEvent(q,e,handled);
     }1
 }
-unsafe fn present(rgba:&[u32],width:i32,height:i32,s:&mut Surface,shared:&Shared)->bool{
+unsafe fn present(rgba:&[u32],width:i32,height:i32,s:&mut Surface,shared:&Shared,launcher:bool)->bool{
     let w=s.ptr as Ptr;if w.is_null()||rgba.is_empty(){return false}
+    // The launcher already lays out its buttons inside the visible content.
+    let content=if launcher{[0;4]}else{s.content};
+    let viewport=|w,h|Viewport::display(w,h,content,width,height,!launcher&&shared.stretch.load(Ordering::Relaxed));
+    if !s.vk_disabled{
+        let (bw,bh)=(ANativeWindow_getWidth(w),ANativeWindow_getHeight(w));
+        if bw<=0||bh<=0{return false}
+        let size=(bw as u32,bh as u32);
+        if s.vk.is_none(){
+            s.vk=vulkan::Renderer::new(w,size.0,size.1).map(Box::new);
+            if s.vk.is_some(){__android_log_write(4,c"Adventures".as_ptr(),c"Using Vulkan".as_ptr());}
+        }
+        if let Some(vk)=s.vk.as_mut(){
+            let view=viewport(bw,bh);
+            if let Ok(valid)=vk.draw(size,&view,rgba){
+                if valid{if let Some(c)=s.map.layout(view){shared.push(c)}}
+                return valid
+            }
+        }
+        s.vk=None;
+        s.vk_disabled=true;
+        __android_log_write(5,c"Adventures".as_ptr(),c"Vulkan unavailable; trying OpenGL ES".as_ptr());
+    }
     if !s.software{
         if s.gpu.as_ref().is_some_and(|(made,_)|*made!=s.generation){if let Some((_,mut old))=s.gpu.take(){old.close()}}
         if s.gpu.is_none(){
@@ -156,7 +194,7 @@ unsafe fn present(rgba:&[u32],width:i32,height:i32,s:&mut Surface,shared:&Shared
     }
     if let Some((made,mut gpu))=s.gpu.take(){
         let(bw,bh)=gpu.size();
-        let view=Viewport::for_area(bw,bh,s.content,width,height,s.latch.update(rgba,Instant::now()),s.map.fit);
+        let view=viewport(bw,bh);
         let valid=gpu.draw(&view,rgba);
         s.gpu=Some((made,gpu));
         if valid{if let Some(c)=s.map.layout(view){shared.push(c)}}
@@ -166,7 +204,7 @@ unsafe fn present(rgba:&[u32],width:i32,height:i32,s:&mut Surface,shared:&Shared
     if ANativeWindow_lock(w,&mut buf,std::ptr::null_mut())!=0{return false}
     let mut valid=false;
     if !buf.bits.is_null()&&buf.format==1&&buf.w>0&&buf.h>0&&buf.stride>=buf.w{
-        let view=Viewport::for_area(buf.w,buf.h,s.content,width,height,s.latch.update(rgba,Instant::now()),s.map.fit);
+        let view=viewport(buf.w,buf.h);
         let dst=std::slice::from_raw_parts_mut(buf.bits as *mut u32,buf.stride as usize*buf.h as usize);
         if s.backed.is_none_or(|(old,at)|old!=view||at.elapsed()>Duration::from_secs(2)){
             s.back=view.backdrop(rgba);s.backed=Some((view,Instant::now()));
@@ -178,9 +216,9 @@ unsafe fn present(rgba:&[u32],width:i32,height:i32,s:&mut Surface,shared:&Shared
 }
 const COVER:&[u8]=include_bytes!("res/drawable-nodpi/wordy_cover.jpg");
 /// Draws the two-volume screen until a button is tapped or the activity ends.
-unsafe fn choose(shared:&Shared)->Result<Option<usize>,String>{
+unsafe fn choose(shared:&Shared,setting:Option<&std::path::Path>)->Result<Option<usize>,String>{
     let font=["/system/fonts/Roboto-Regular.ttf","/system/fonts/RobotoStatic-Regular.ttf","/system/fonts/DroidSans.ttf"]
-        .iter().find_map(|path|std::fs::read(path).ok()).ok_or("no system font")?;
+        .iter().find_map(|path|std::fs::read(path).ok()).unwrap_or_default();
     let mut screen:Option<Chooser>=None;let mut drawn=[0;6];
     shared.touch.lock().unwrap().clear();
     while !shared.done.load(Ordering::Acquire){
@@ -189,15 +227,28 @@ unsafe fn choose(shared:&Shared)->Result<Option<usize>,String>{
             if s.ptr!=0&&shared.running.load(Ordering::Acquire){
                 let(w,h)=(ANativeWindow_getWidth(s.ptr as Ptr),ANativeWindow_getHeight(s.ptr as Ptr));
                 let [l,t,r,b]=s.content;let size=[w,h,l,t,r,b];
-                if size!=drawn||screen.is_none(){screen=Chooser::new(w,h,s.content,COVER,&font);drawn=size;s.redraw=true}
+                if size!=drawn||screen.is_none(){screen=Chooser::new(w,h,s.content,COVER,&font,shared.stretch.load(Ordering::Relaxed));drawn=size;s.redraw=true}
                 if let Some(c)=&screen{
-                    s.map.fit=false;
-                    if s.redraw&&present(&c.pixels,c.width,c.height,&mut s,shared){s.redraw=false}
+                    if s.redraw&&present(&c.pixels,c.width,c.height,&mut s,shared,true){s.redraw=false}
                 }
             }
         }
-        for(action,x,y)in shared.touch.lock().unwrap().drain(..){
-            if action==1{if let Some(n)=screen.as_ref().and_then(|c|c.hit(x,y)){return Ok(Some(n))}}
+        let events=std::mem::take(&mut *shared.touch.lock().unwrap());
+        for(action,x,y)in events{
+            if action!=1{continue}
+            match screen.as_ref().and_then(|c|c.hit(x,y)){
+                Some(Choice::Volume(n))=>return Ok(Some(n)),
+                Some(Choice::ToggleStretch)=>{
+                    let enabled=!shared.stretch.fetch_xor(true,Ordering::Relaxed);
+                    if let Some(path)=setting{
+                        if std::fs::write(path,[enabled as u8]).is_err(){
+                            __android_log_write(5,c"Adventures".as_ptr(),c"Could not save stretch preference".as_ptr());
+                        }
+                    }
+                    screen=None;
+                }
+                None=>{}
+            }
         }
         thread::sleep(Duration::from_millis(16));
     }
@@ -227,7 +278,7 @@ unsafe fn worker(a:usize,manager:usize,shared:Arc<Shared>,slot:&'static str,step
     if !cache.is_null(){
         let n=AAsset_getLength64(cache);let base=AAsset_getBuffer(cache);
         if (12..=96*1024*1024).contains(&n)&&!base.is_null(){
-            if p.mount_art(std::slice::from_raw_parts(base,n as usize)).is_err(){__android_log_write(5,c"Adventures".as_ptr(),c"Using original decoders".as_ptr());}
+            if p.mount_art(std::slice::from_raw_parts(base,n as usize)).is_err(){__android_log_write(5,c"Adventures".as_ptr(),c"Using original decoders".as_ptr());}else{p.warm_art()}
         }
         AAsset_close(cache);
     }
@@ -241,15 +292,22 @@ unsafe fn worker(a:usize,manager:usize,shared:Arc<Shared>,slot:&'static str,step
         match p.slice(step,120_000){Ok(None)=>{},Ok(Some(_))=>{saves.sync(&p,true)?;audio.pause();return Ok(())},
             Err(e)=>return Err(format!("{slot} guest fault {e:x?} pc {:x} last {}",p.cpu.eip,p.last_import))}
         saves.sync(&p,false)?;
-        if std::time::Instant::now()>=next_audio{if let Err(msg)=audio.pump(&mut p){if let Ok(m)=CString::new(msg){__android_log_write(5,c"Adventures".as_ptr(),m.as_ptr());}next_audio=std::time::Instant::now()+Duration::from_secs(1)}}
+        if Instant::now()>=next_audio{
+            next_audio=Instant::now()+Duration::from_millis(4);
+            if let Err(msg)=audio.pump(&mut p){if let Ok(m)=CString::new(msg){__android_log_write(5,c"Adventures".as_ptr(),m.as_ptr());}next_audio=Instant::now()+Duration::from_secs(1)}
+        }
         let mut s=shared.surface.lock().unwrap();
-        if p.gui.frame!=0&&(posted!=p.gui.frame||s.redraw||s.latch.due(Instant::now()))&&present(&p.gui.rgba,p.gui.width as i32,p.gui.height as i32,&mut s,&shared){s.redraw=false;posted=p.gui.frame}
+        if p.gui.frame!=0&&(posted!=p.gui.frame||s.redraw)&&present(&p.gui.rgba,p.gui.width as i32,p.gui.height as i32,&mut s,&shared,false){s.redraw=false;posted=p.gui.frame}
     }
     saves.sync(&p,true)
 }
 unsafe fn session(a:usize,manager:usize,shared:&Arc<Shared>)->Result<(),String>{
     // Quitting a game through its own menu returns to the chooser.
-    while let Some(n)=choose(shared)?{
+    let dir=(*(a as *const Activity)).internal;
+    let setting=if dir.is_null(){None}else{std::ffi::CStr::from_ptr(dir).to_str().ok().map(|d|std::path::Path::new(d).join("display-stretch"))};
+    let enabled=setting.as_ref().and_then(|p|std::fs::read(p).ok()).as_deref()==Some(&[1]);
+    shared.stretch.store(enabled,Ordering::Relaxed);
+    while let Some(n)=choose(shared,setting.as_deref())?{
         let(slot,step):(&'static str,Step)=if n==0{("a1",volume_one::step)}else{("a2",volume_two::step)};
         worker(a,manager,shared.clone(),slot,step)?;
     }

@@ -6,7 +6,8 @@ impl Cpu {
         let p=if signed{(sign(x,n)as i64*sign(y,n)as i64)as u64}else{x as u64*y as u64};
         let carry=if signed{(p as i64)!=sign(p as u32,n)as i64}else{p>>k!=0};
         self.flag(CF|OF,carry);
-        if n==1{self.put(Arg::reg(2,0,false),p as u32)?}else{
+        if n==4{self.r[EAX]=p as u32;self.r[EDX]=(p>>32)as u32}
+        else if n==1{self.put(Arg::reg(2,0,false),p as u32)?}else{
             self.put(Arg::reg(n,0,false),p as u32)?;self.put(Arg::reg(n,2,false),(p>>k)as u32)?
         }Ok(())
     }
