@@ -4,19 +4,22 @@ One APK includes *Bookworm Adventures* and *Bookworm Adventures Vol. 2*.
 Choose a volume when you open the app. Each game keeps its own progress and
 graphics settings.
 
-**[Download v1.0.0 for Android ARM64](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.0/Bookworm-Adventures-v1.0.0-arm64.apk)** · [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.0)
+**[Download v1.0.0 for Android](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.0/Bookworm-Adventures-v1.0.0.apk)** (64-bit and 32-bit phones) · [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.0)
 
-**v1.0.0 now ships as Android build 23.** If you installed the original
-v1.0.0, download the APK again and follow the update steps below. The
-version name, filename and download link haven't changed.
+**v1.0.0 now ships as Android build 24, which also runs on 32-bit phones.**
+Build 24 is the same game as build 23 with a 32-bit ARM (`armeabi-v7a`)
+library added for phones that only run 32-bit apps. The old
+`Bookworm-Adventures-v1.0.0-arm64.apk` link serves the same file.
 
-SHA-256 (build 23): `f4ed5d1f70bd04382d3dad7e45e7a6b19322a323bd9493706148eaed72ea6bcf`
+SHA-256 (build 24): `5f4fc495a9f348c08c687fab9de44462040b68fa7f4716f7786b1a5d19afb765`
 
 ## Install or update
 
-- **Requirements:** Android 8.0 or newer (API 26+) with a 64-bit ARM system
-  (`arm64-v8a`). In-game 3D requires a working hardware OpenGL ES driver.
-- **First install:** Open `Bookworm-Adventures-v1.0.0-arm64.apk` on your
+- **Requirements:** Android 8.0 or newer (API 26+) on a 64-bit (`arm64-v8a`)
+  or 32-bit (`armeabi-v7a`) ARM phone. In-game 3D requires a working hardware
+  OpenGL ES driver. The 32-bit version has been tested in a 32-bit ARM
+  emulator (both volumes reach gameplay) but not yet on a physical 32-bit phone.
+- **First install:** Open `Bookworm-Adventures-v1.0.0.apk` on your
   device and follow Android's install prompts.
 - **Updating:** In the game, choose **Menu → Quit to Main Menu** to save.
   Open the new APK and choose **Update**. **Do not uninstall the old app or
