@@ -4,29 +4,30 @@ One APK includes *Bookworm Adventures* and *Bookworm Adventures Vol. 2*.
 Choose a volume when you open the app. Each game keeps its own progress and
 graphics settings.
 
-**[Download v1.0.0 for Android](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.0/Bookworm-Adventures-v1.0.0.apk)** (64-bit and 32-bit phones) · [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.0)
+**[Download Bookworm Adventures v1.0.1 for Android](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.1/Bookworm-Adventures-v1.0.1.apk)**
 
-**v1.0.0 now ships as Android build 24, which also runs on 32-bit phones.**
-Build 24 is the same game as build 23 with a 32-bit ARM (`armeabi-v7a`)
-library added for phones that only run 32-bit apps. The old
-`Bookworm-Adventures-v1.0.0-arm64.apk` link serves the same file.
+Build 26 includes both 64-bit and 32-bit ARM support. [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.1)
 
-SHA-256 (build 24): `5f4fc495a9f348c08c687fab9de44462040b68fa7f4716f7786b1a5d19afb765`
+- **Letter selection:** Taps can now queue while Android is drawing a frame. The game also skips unnecessary screen checks during ordinary play.
+- **Graphics:** Vulkan now blends neighboring pixels across the full image when scaling. OpenGL ES aligns the image to the display and avoids an extra full-frame copy for compatible 32-bit surfaces.
+- **First launch:** After the initial 3D check, the game reuses the assets it already loaded instead of copying them all again. It still starts a fresh game session and restores your saved profile.
+- **Typing:** Build 25's on-screen keyboard support is included. On the New User screen, type a name and press Enter.
+
+SHA-256 (build 26): `333815291d43cf466414b4decb194d13286b012f8bad72937edb5403f7cd54a4`
 
 ## Install or update
 
 - **Requirements:** Android 8.0 or newer (API 26+) on a 64-bit (`arm64-v8a`)
   or 32-bit (`armeabi-v7a`) ARM phone. In-game 3D requires a working hardware
-  OpenGL ES driver. The 32-bit version has been tested in a 32-bit ARM
-  emulator (both volumes reach gameplay) but not yet on a physical 32-bit phone.
-- **First install:** Open `Bookworm-Adventures-v1.0.0.apk` on your
+  OpenGL ES driver.
+- **First install:** Open `Bookworm-Adventures-v1.0.1.apk` on your
   device and follow Android's install prompts.
 - **Updating:** In the game, choose **Menu → Quit to Main Menu** to save.
   Open the new APK and choose **Update**. **Do not uninstall the old app or
   clear its data.** Both can erase your local saves. Android may reject an
   update if the installed APK was signed with a different key.
 
-## What changed in build 23
+## Earlier fixes (build 23)
 
 - **Vol. 2 chapter transition:** Fixed a crash when the first boss fight
   ran out of memory. The app now saves progress when the game finishes
@@ -54,11 +55,10 @@ enable **3-D Acceleration**. Each volume has its own setting.
 - The renderer reuses textures within a fixed memory budget. It refreshes
   changed textures instead of uploading every sprite on every draw.
 
-The performance target is **60 FPS**. Frame rates vary by device, graphics
-driver and scene. Desktop tests ran both games through GPU-rendered battles
-and verified that skipping the Vol. 2 introduction reached the first battle,
-including early repeated taps and a late skip. These checks don't establish
-compatibility with every Android device.
+The target is **60 FPS**, not a locked frame rate. Performance varies by
+device, graphics driver and scene. Both ARM builds were compiled and the
+APK's signing identity and contents were checked. Build 26 has not been
+benchmarked or gameplay-tested on a phone.
 
 ## Display controls
 
@@ -73,10 +73,15 @@ This hobby port statically recompiles the original x86 engine with Capstone.
 A Rust runtime handles Win32, DirectDraw and DirectSound, and a C backend
 compiles whole functions for each target.
 
-**Source status:** The v1.0.0 APK was built separately from this public
-source snapshot. The tagged source does not include all of the APK's runtime
-changes. The build notes below describe the public tree and won't reproduce
-the release APK on their own.
+**Source status:** The [build 26 runtime patch](patches/Bookworm-Adventures-v1.0.1-build26.patch)
+shows changes to eight Android and runtime files. Its starting point is the
+**v1.0.0 build 25 release runtime** with the
+[soft keyboard changes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.0/build25-soft-keyboard.patch)
+already applied.
+The public source tree predates that runtime. The patch is not a standalone
+build or a patch for the older tree on `main`. It excludes game assets,
+generated objects, signing material and packaging configuration. The notes
+below describe the older public tree.
 
 The repository excludes:
 

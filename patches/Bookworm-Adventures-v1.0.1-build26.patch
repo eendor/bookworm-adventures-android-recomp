@@ -1,0 +1,398 @@
+--- a/android/gl.rs
++++ b/android/gl.rs
+@@ -122,9 +122,11 @@
+         }else{glTexSubImage2D(TEXTURE,0,0,0,gw,gh,RGBA,BYTE,frame.as_ptr().cast())}
+         glUniform1f(self.light,1.0);
+         for(src,dst)in view.panels(){
+-            // Half-texel inset keeps filtering inside each panel's own pixels.
+-            let uv=[(src[0]as f32+0.5)/gw as f32,(src[1]as f32+0.5)/gh as f32,
+-                ((src[0]+src[2])as f32-0.5)/gw as f32,((src[1]+src[3])as f32-0.5)/gh as f32];
++            // Whole-frame rendering uses CLAMP_TO_EDGE and the same pixel
++            // centers as Vulkan. Only a cropped panel needs the seam inset.
++            let inset=if src==[0,0,gw,gh]{0.0}else{0.5};
++            let uv=[(src[0]as f32+inset)/gw as f32,(src[1]as f32+inset)/gh as f32,
++                ((src[0]+src[2])as f32-inset)/gw as f32,((src[1]+src[3])as f32-inset)/gh as f32];
+             self.quad(window,dst,uv);
+         }
+         eglSwapBuffers(self.display as Ptr,self.surface as Ptr)!=0
+--- a/android/gles_accel.rs
++++ b/android/gles_accel.rs
+@@ -718,7 +718,16 @@
+                 }
+             }
+         }
+-        resize(&mut self.readback, image_size(s))?;
++        // The shader already emits the guest's byte order. A packed 32-bit
++        // surface can receive the readback directly; leave 565/padded targets
++        // on the conversion path. checked() bounded the span before any draw.
++        let direct = s.bpp == 32 && s.pitch == s.width * 4 && s.data % 4 == 0;
++        let output = if direct {
++            memory[range.clone()].as_mut_ptr()
++        } else {
++            resize(&mut self.readback, image_size(s))?;
++            self.readback.as_mut_ptr()
++        };
+         // This is the only GPU->CPU fence in the entire scene. No glFinish
+         // and no per-sprite sync. The guest can immediately Lock/Blit this target.
+         glReadPixels(
+@@ -728,11 +737,11 @@
+             s.height as i32,
+             RGBA,
+             BYTE,
+-            self.readback.as_mut_ptr().cast(),
++            output.cast(),
+         );
+         check("scene render/readback")?;
+         old.restore()?;
+-        copy_back(s, &mut memory[range], &self.readback);
++        if !direct { copy_back(s, &mut memory[range], &self.readback); }
+         self.stats.readbacks += 1;
+         Ok(())
+     }
+--- a/android/lib.rs
++++ b/android/lib.rs
+@@ -64,16 +64,25 @@
+     fn __android_log_write(prio:i32,tag:*const c_char,body:*const c_char)->i32;
+ }
+ type Step=fn(&mut Cpu,u32)->R<u32>;
+-#[derive(Default)]struct Surface{ptr:usize,redraw:bool,map:TouchMap,gesture:ScreenGesture,content:[i32;4],back:Vec<u32>,backed:Option<(Viewport,Instant)>,
++// Android can queue letters while the worker is blocked in swap/acquire.
++#[derive(Default)]struct Router{map:TouchMap,gesture:ScreenGesture}
++#[derive(Default)]struct Surface{ptr:usize,redraw:bool,content:[i32;4],back:Vec<u32>,backed:Option<(Viewport,Instant)>,
+     vk:Option<Box<vulkan::Renderer>>,vk_disabled:bool,vk_frames:u32,probe:Option<std::path::PathBuf>,
+     generation:u32,gpu:Option<(u32,gl::Gpu)>,software:bool,gl_retried:bool,egl_interrupted:bool}
+ impl Surface{
+     fn invalidate(&mut self,state:&Shared){
+-        if let Some(c)=self.map.cancel(){state.push(c)}
+-        self.map.layout(Viewport::default());self.redraw=true
++        let mut route=state.route.lock().unwrap();
++        if let Some(c)=route.map.cancel(){state.push(c)}
++        route.map.layout(Viewport::default());self.redraw=true
+     }
+ }
+ impl Shared{
++    // Lock order: surface -> route -> touch. Never take surface with route
++    // held. The new transform is visible only once its frame was accepted.
++    fn publish(&self,view:Viewport){
++        let mut route=self.route.lock().unwrap();
++        if let Some(c)=route.map.layout(view){self.push(c)}
++    }
+     fn push(&self,c:Contact){
+         let mut list=self.touch.lock().unwrap();
+         if c.0==2&&list.last().is_some_and(|m|m.0==2){list.pop();}
+@@ -82,13 +91,13 @@
+     }
+ }
+ #[derive(Default)]struct Shared{
+-    stretch:AtomicBool,running:AtomicBool,done:AtomicBool,surface:Mutex<Surface>,touch:Mutex<Vec<Contact>>
++    stretch:AtomicBool,running:AtomicBool,done:AtomicBool,surface:Mutex<Surface>,route:Mutex<Router>,touch:Mutex<Vec<Contact>>
+ }
+ struct Ui{activity:*mut Activity,shared:Arc<Shared>,worker:Option<JoinHandle<()>>,queue:Ptr}
+ unsafe fn ui<'a>(a:*mut Activity)->&'a mut Ui{&mut*((*a).instance as *mut Ui)}
+ unsafe extern "C" fn focus(a:*mut Activity,has:i32){
+     if has!=0{
+-        let fit=ui(a).shared.surface.lock().unwrap().map.fit;
++        let fit=ui(a).shared.route.lock().unwrap().map.fit;
+         rotation::system_bars(a,fit)
+     }
+ }
+@@ -106,7 +115,7 @@
+ }
+ unsafe extern "C" fn config(a:*mut Activity){
+     let state=&ui(a).shared;let mut s=state.surface.lock().unwrap();
+-    s.gesture.cancel();s.content=[0;4];s.invalidate(state);
++    state.route.lock().unwrap().gesture.cancel();s.content=[0;4];s.invalidate(state);
+ }
+ unsafe extern "C" fn content(a:*mut Activity,r:*const [i32;4]){
+     if r.is_null(){return}
+@@ -122,7 +131,7 @@
+ }
+ unsafe extern "C" fn removed(a:*mut Activity,w:Ptr){
+     let state=&ui(a).shared;let mut s=state.surface.lock().unwrap();if w as usize==s.ptr{
+-        s.gesture.cancel();s.content=[0;4];s.invalidate(state);
++        state.route.lock().unwrap().gesture.cancel();s.content=[0;4];s.invalidate(state);
+         s.vk=None;
+         ANativeWindow_release(w);s.ptr=0;s.generation+=1;
+     }
+@@ -150,23 +159,23 @@
+         }
+         if AInputEvent_getType(e)==2{
+             let action=(AMotionEvent_getAction(e)&255)as u8;
+-            let mut surface=state.shared.surface.lock().unwrap();
++            let mut route=state.shared.route.lock().unwrap();
+             if action<=6{
+                 let x=AMotionEvent_getX(e,0);let y=AMotionEvent_getY(e,0);
+                 let ms=AMotionEvent_getEventTime(e).max(0)as u64/1_000_000;
+-                let command=surface.gesture.input(action,AMotionEvent_getPointerCount(e),ms);
++                let command=route.gesture.input(action,AMotionEvent_getPointerCount(e),ms);
+                 if command!=ScreenCommand::Pass{
+-                    if let Some(c)=surface.map.cancel(){state.shared.push(c)}
++                    if let Some(c)=route.map.cancel(){state.shared.push(c)}
++                    if command==ScreenCommand::Fit{route.map.fit=!route.map.fit;}
++                    let fit=route.map.fit;
++                    drop(route);
+                     if command==ScreenCommand::Fit{
+-                        surface.map.fit=!surface.map.fit;
+-                        surface.invalidate(&state.shared);
++                        state.shared.surface.lock().unwrap().invalidate(&state.shared);
++                        rotation::system_bars(state.activity,fit)
+                     }
+-                    let fit=surface.map.fit;
+-                    drop(surface);
+-                    if command==ScreenCommand::Fit{rotation::system_bars(state.activity,fit)}
+                     AInputQueue_finishEvent(q,e,1);continue
+                 }
+-                let contacts=if x.is_finite()&&y.is_finite(){surface.map.motion(action,x.floor()as i32,y.floor()as i32,ms)}else{surface.map.cancel().into_iter().collect()};
++                let contacts=if x.is_finite()&&y.is_finite(){route.map.motion(action,x.floor()as i32,y.floor()as i32,ms)}else{route.map.cancel().into_iter().collect()};
+                 for c in contacts{state.shared.push(c)}
+                 handled=1
+             }
+@@ -198,7 +207,7 @@
+             let drawn=vk.draw(size,&view,rgba);
+             if let Some(m)=&marker{let _=std::fs::remove_file(m);}
+             if let Ok(valid)=drawn{
+-                if valid{s.vk_frames=s.vk_frames.saturating_add(1);if let Some(c)=s.map.layout(view){shared.push(c)}}
++                if valid{s.vk_frames=s.vk_frames.saturating_add(1);shared.publish(view);}
+                 return valid
+             }
+         }
+@@ -223,7 +232,7 @@
+             if gpu.draw(&view,rgba) {
+                 s.gpu=Some((made,gpu));
+                 s.gl_retried=false;
+-                if let Some(c)=s.map.layout(view){shared.push(c)}
++                shared.publish(view);
+                 return true
+             }
+         }
+@@ -235,7 +244,7 @@
+     }
+     let mut buf:Buffer=std::mem::zeroed();
+     if ANativeWindow_lock(w,&mut buf,std::ptr::null_mut())!=0{return false}
+-    let mut valid=false;
++    let mut submitted=None;
+     // RGBA_8888 and RGBX_8888 share the same four-byte RGB layout.
+     if !buf.bits.is_null()&&matches!(buf.format,1|2)&&buf.w>0&&buf.h>0&&buf.stride>=buf.w{
+         let view=viewport(buf.w,buf.h);
+@@ -243,10 +252,10 @@
+         if s.backed.is_none_or(|(old,at)|old!=view||at.elapsed()>Duration::from_secs(2)){
+             s.back=view.backdrop(rgba);s.backed=Some((view,Instant::now()));
+         }
+-        valid=view.render_over(rgba,dst,buf.stride as usize,&s.back);
+-        if valid{if let Some(c)=s.map.layout(view){shared.push(c)}}
+-    }
+-    ANativeWindow_unlockAndPost(w)==0&&valid
++        if view.render_over(rgba,dst,buf.stride as usize,&s.back){submitted=Some(view)}
++    }
++    if ANativeWindow_unlockAndPost(w)!=0{return false}
++    if let Some(view)=submitted{shared.publish(view);true}else{false}
+ }
+ const COVER:&[u8]=include_bytes!("res/drawable-nodpi/wordy_cover.jpg");
+ /// Draws the two-volume screen until a button is tapped or the activity ends.
+@@ -294,7 +303,8 @@
+ }
+ // Return an independent read-only guest archive view. The isolated first-run
+ // graphics test never opens a save file or starts the player's audio.
+-unsafe fn load_volume(manager:usize,slot:&'static str)->Result<Process,String>{
++unsafe fn load_volume(a:usize,manager:usize,slot:&'static str,step:Step,
++                      accelerator:Option<gles_accel::GlesAccel>)->Result<(Process,save::Save),String>{
+     let name=CString::new(format!("{slot}.bwa")).unwrap();
+     let file=AAssetManager_open(manager as Ptr,name.as_ptr(),1);
+     if file.is_null(){return Err("missing bundled volume".into())}
+@@ -306,7 +316,18 @@
+             if fd<0{Err("missing uncompressed volume".into())}else{
+                 let archive=Arc::new(Mutex::new(std::fs::File::from_raw_fd(fd)));
+                 if offset<0||extent!=n{Err("volume bounds mismatch".into())}else{
+-                    Process::from_indexed_bundle(slot,std::slice::from_raw_parts(data,n as usize),Some((archive,offset as u64)))
++                    // Keep this same mapping alive across preflight, then close
++                    // it on every return path, before the main game loop.
++                    (||->Result<(Process,save::Save),String>{
++                        let (mut p,restart)=Process::prepare_indexed_bundle(
++                            slot,std::slice::from_raw_parts(data,n as usize),Some((archive,offset as u64)))?;
++                        let saves=save::Save::open(a as *const Activity,slot,&mut p)?;
++                        if let Some(gpu)=accelerator {
++                            p.configure_gpu_reusing_assets(slot,step,Box::new(gpu),restart)
++                                .map_err(|e|format!("3D backend: {e}"))?;
++                        }
++                        Ok((p,saves))
++                    })()
+                 }
+             }
+         };
+@@ -315,14 +336,9 @@
+ }
+ unsafe fn worker(a:usize,manager:usize,shared:Arc<Shared>,slot:&'static str,step:Step,
+                  accelerator:Option<gles_accel::GlesAccel>)->Result<(),String>{
+-    let mut p=load_volume(manager,slot)?;
+-    let mut saves=save::Save::open(a as *const Activity,slot,&mut p)?;
+     let mut awaiting_3d=accelerator.is_some();
+     let mut first_3d=None;
+-    if let Some(gpu)=accelerator {
+-        p.configure_gpu(slot,step,Box::new(gpu),||load_volume(manager,slot))
+-            .map_err(|e|format!("3D backend: {e}"))?;
+-    }
++    let (mut p,mut saves)=load_volume(a,manager,slot,step,accelerator)?;
+     if shared.done.load(Ordering::Acquire){return Ok(())}
+     shared.touch.lock().unwrap().clear();shared.surface.lock().unwrap().redraw=true;
+     let art=CString::new(format!("{slot}.bwi")).unwrap();
+@@ -335,11 +351,13 @@
+         AAsset_close(cache);
+     }
+     let mut keyboard_up=false;let mut keyboard_seen=0u32;
++    let mut contacts=Vec::with_capacity(16);
+     let mut paused=false;let mut posted=0;let mut audio=audio::Output::new();let mut next_audio=std::time::Instant::now();
+     while !shared.done.load(Ordering::Acquire){
+         if !shared.running.load(Ordering::Acquire)||shared.surface.lock().unwrap().ptr==0{if !paused{audio.pause();p.suspend_audio();p.movie_pause();saves.sync(&p,true)?;paused=true}thread::sleep(Duration::from_millis(12));continue}
+         paused=false;
+-        for(action,x,y)in shared.touch.lock().unwrap().drain(..){
++        std::mem::swap(&mut contacts,&mut *shared.touch.lock().unwrap());
++        for(action,x,y)in contacts.drain(..){
+             let now=p.started.elapsed().as_millis()as u32;
+             if action==20{p.gui.key(x as u32,y as u32,now)}else{p.gui.touch(action,x,y,now)}
+         }
+@@ -349,7 +367,7 @@
+             // The name box is up while the New User screen shows: open the
+             // keyboard for it, and close it when the screen goes.
+             if p.gui.rgba.len()>=800*600{
+-                let naming=adventure_runtime::classify(&p.gui.rgba,adventure_runtime::Screen::Other)==adventure_runtime::Screen::NewUser;
++                let naming=adventure_runtime::new_user_visible(&p.gui.rgba);
+                 if naming!=keyboard_up{keyboard_seen+=1;if keyboard_seen>=3{keyboard_up=naming;keyboard_seen=0;keyboard::request(naming)}}else{keyboard_seen=0}
+             }
+             let (draws,submits,error)=p.accelerator_stats();
+--- a/android/present.wgsl
++++ b/android/present.wgsl
+@@ -12,12 +12,7 @@
+ }
+ 
+ @fragment fn fragment(v: Vertex) -> @location(0) vec4f {
+-    // Blend only across texel boundaries when enlarging small text. For
+-    // downscaling, the full bilinear footprint is retained.
+-    let size = vec2f(textureDimensions(frame));
+-    let p = v.uv * size;
+-    let scale = max(vec2f(1), 1.0 / fwidth(p));
+-    let offset = clamp((fract(p) - 0.5) * scale, vec2f(-0.5), vec2f(0.5));
+-    let uv = (floor(p) + 0.5 + offset) / size;
+-    return vec4f(textureSample(frame, linear_sampler, uv).rgb, 1);
++    // Keep the bilinear footprint intact. Snapping magnified samples toward
++    // individual texels made letter outlines stair-step at fractional scales.
++    return vec4f(textureSample(frame, linear_sampler, v.uv).rgb, 1);
+ }
+--- a/runtime/src/guest_d3d.rs
++++ b/runtime/src/guest_d3d.rs
+@@ -334,6 +334,25 @@
+     where
+         F: FnOnce() -> Result<Process, String>,
+     {
++        self.configure_gpu_reusing_assets(slot, step, gpu, |tested| {
++            tested.files = Files::default();
++            tested.bass = Bass::default();
++            reload()
++        })
++    }
++
++    /// Keep the real Test3D check and regenerate a fresh process. The caller
++    /// can move immutable bundle storage out of the discarded test session.
++    pub fn configure_gpu_reusing_assets<F>(
++        &mut self,
++        slot: &str,
++        step: fn(&mut Cpu, u32) -> R<u32>,
++        gpu: Box<dyn Accelerator>,
++        reload: F,
++    ) -> Result<(), String>
++    where
++        F: FnOnce(&mut Process) -> Result<Process, String>,
++    {
+         let root = match slot {
+             "a1" => r"80000001\software\popcap\winbad",
+             "a2" => r"80000001\software\popcap\bwavol2",
+@@ -397,9 +416,7 @@
+                 .ok_or("Missing hardware after Test3D")?;
+             // Free the big allocations before reopening on small devices.
+             self.cpu.mem = Memory::new(0);
+-            self.files = Files::default();
+-            self.bass = Bass::default();
+-            *self = reload()?;
++            *self = reload(self)?;
+             self.restore_snapshot(&saved)?;
+             self.reg.keys.insert(test, result);
+             self.set_accelerator(gpu);
+--- a/runtime/src/lib.rs
++++ b/runtime/src/lib.rs
+@@ -40,7 +40,7 @@
+ pub mod chooser;
+ mod screens;
+ mod viewport;
+-pub use screens::{Screen,ScreenLatch,classify};
++pub use screens::{Screen,ScreenLatch,classify,new_user_visible};
+ pub use viewport::{TouchMap,Viewport,Contact,ScreenGesture,ScreenCommand};
+ pub use display::{Display,Message,Window};
+ mod process;
+--- a/runtime/src/screens.rs
++++ b/runtime/src/screens.rs
+@@ -27,6 +27,14 @@
+         if !near{if spare==0{return false}spare-=1}
+     }
+     true
++}
++/// A frame cannot be NewUser if neither name-dialog signature matches.
++/// Avoid scanning 4 x 501 possible speech-banner positions in the common
++/// no-keyboard case. Keep the original classifier's precedence on a match.
++pub fn new_user_visible(pixels:&[u32])->bool{
++    pixels.len()==800*600 &&
++        (matches(pixels,NEWUSER1,0,75)||matches(pixels,NEWUSER2,0,75)) &&
++        classify(pixels,Screen::Other)==Screen::NewUser
+ }
+ pub fn classify(pixels:&[u32],current:Screen)->Screen{
+     if pixels.len()!=800*600{return Screen::Other}
+--- a/runtime/src/vfs.rs
++++ b/runtime/src/vfs.rs
+@@ -116,7 +116,13 @@
+ }
+ impl Process{
+     pub fn from_bundle(slot:&str,src:&[u8])->Result<Self,String>{Self::from_indexed_bundle(slot,src,None)}
+-    pub fn from_indexed_bundle(slot:&str,mut src:&[u8],source:Option<(std::sync::Arc<std::sync::Mutex<std::fs::File>>,u64)>)->Result<Self,String>{
++    pub fn from_indexed_bundle(slot:&str,src:&[u8],source:Option<(std::sync::Arc<std::sync::Mutex<std::fs::File>>,u64)>)->Result<Self,String>{
++        Self::prepare_indexed_bundle(slot,src,source).map(|(process,_)|process)
++    }
++    /// The reload closure borrows the exact APK mapping only until the startup
++    /// hardware test has finished. Neither Process keeps a borrowed APK slice.
++    pub fn prepare_indexed_bundle<'a>(slot:&str,mut src:&'a [u8],source:Option<(std::sync::Arc<std::sync::Mutex<std::fs::File>>,u64)>)
++        ->Result<(Self,impl FnOnce(&mut Self)->Result<Self,String>+'a),String>{
+         let extent=src.len();
+         if take(&mut src,4)?!=b"BWA1"{return Err("payload version".into())}
+         let base=parse_u32(&mut src)?;let entry=parse_u32(&mut src)?;let count=parse_u32(&mut src)?;
+@@ -150,8 +156,32 @@
+         if !src.is_empty()||!["main.pak","properties/partner.xml","properties/partner.xml.sig","properties/partner.xml.sig2"].iter().all(|k|files.assets.contains_key(*k)){
+             return Err("incomplete payload".into())
+         }
+-        let mut p=Self::new(image.ok_or("no image")?,imports.ok_or("no import table")?,base,entry,exe).map_err(|e|format!("image init {e:?}"))?;
+-        files.mount_pak()?;p.files=files;p.bass.banks=banks;Ok(p)
++        let image=image.ok_or("no image")?;
++        let imports=imports.ok_or("no import table")?;
++        let mut p=Self::new(image,imports,base,entry,exe).map_err(|e|format!("image init {e:?}"))?;
++        // Original assets are immutable: writes use a separate overlay. Remember
++        // only these names; a probe can also have opened additional packed art.
++        let original:Vec<_>=files.assets.iter().map(|(k,v)|(k.clone(),v.len())).collect();
++        files.mount_pak()?;p.files=files;p.bass.banks=banks;
++        let restart=move |tested:&mut Self|->Result<Self,String>{
++            if tested.entry!=entry||tested.base!=base{return Err("wrong probe volume".into())}
++            let mut clean=Files::default();
++            clean.dirs.insert(String::new());
++            for (name,len) in original{
++                let value=tested.files.assets.remove(&name).filter(|v|v.len()==len)
++                    .ok_or("probe lost an immutable volume asset")?;
++                if let Some((dir,_))=name.rsplit_once('/'){clean.dirs.insert(dir.to_owned());}
++                clean.assets.insert(name,value);
++            }
++            // Revalidate the pack and reconstruct original dirs and timestamps,
++            // never carrying over handles, writes, registry, or guest heap state.
++            clean.mount_pak()?;
++            let mut fresh=Self::new(image,imports,base,entry,exe).map_err(|e|format!("image init {e:?}"))?;
++            fresh.files=clean;
++            fresh.bass.banks=std::mem::take(&mut tested.bass.banks);
++            Ok(fresh)
++        };
++        Ok((p,restart))
+     }
+ }
+ #[cfg(test)]mod tests{
