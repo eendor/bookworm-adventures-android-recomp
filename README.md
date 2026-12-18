@@ -4,49 +4,49 @@ One APK includes *Bookworm Adventures* and *Bookworm Adventures Vol. 2*.
 Choose a volume when you open the app. Each game keeps its own progress and
 graphics settings.
 
-**[Download Bookworm Adventures v1.0.1 for Android](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.1/Bookworm-Adventures-v1.0.1.apk)**
+**[Download Bookworm Adventures v1.0.2 for Android](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.2/Bookworm-Adventures-v1.0.2.apk)**
 
-Build 26 includes both 64-bit and 32-bit ARM support. [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.1)
+Build 27 includes both 64-bit and 32-bit ARM support. [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.2)
 
-- **Letter selection:** Taps can now queue while Android is drawing a frame. The game also skips unnecessary screen checks during ordinary play.
-- **Graphics:** Vulkan now blends neighboring pixels across the full image when scaling. OpenGL ES aligns the image to the display and avoids an extra full-frame copy for compatible 32-bit surfaces.
-- **First launch:** After the initial 3D check, the game reuses the assets it already loaded instead of copying them all again. It still starts a fresh game session and restores your saved profile.
-- **Typing:** Build 25's on-screen keyboard support is included. On the New User screen, type a name and press Enter.
+- **Vol. 2 crash fix:** Targets the crash after the boss fight in
+  *Book 5: The Monkey King*, Chapter 4, *Years of Training*. The game's memory
+  arena could fill up over a long session. Freed memory now returns to the
+  arena, `VirtualAlloc` reuses freed space, and growing buffers stay in place
+  when they can. Host tests pass. The boss fight has not been replayed on a
+  phone.
 
-SHA-256 (build 26): `333815291d43cf466414b4decb194d13286b012f8bad72937edb5403f7cd54a4`
+SHA-256 (build 27): `1faa77b766ca68a42a3a0ea2fa44d3c4d3f2beb57145fb5b2e7567dff7c05a98`
 
-## Known issue: Vol. 2 crash after the Book 5, Chapter 4 boss
+### v1.0.2 is a separate app from v1.0.1
 
-Some players report that Vol. 2 closes after the boss fight in
-*Book 5: The Monkey King*, Chapter 4, *Years of Training*. The most likely
-cause is the memory arena the recompiled game runs in, which runs out over a
-long session. Freed memory was never returned to the top of the arena. Large
-`VirtualAlloc` blocks never reused freed space, and growing a buffer always
-moved it. A big allocation at a chapter transition could then fail.
+The v1.0.1 signing key was lost. v1.0.2 uses a new key and a new package
+name (`ph.eendor.bookwormadventures`), so it **installs next to v1.0.1**
+instead of updating it.
 
-The [heap reuse patch](patches/Bookworm-Adventures-vol2-heap-reuse.patch),
-also attached to the
-[v1.0.2 pre-release](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.2),
-fixes the allocator. It applies on top of the build 26 runtime. Host unit
-tests pass, including a regression test that repeats 400 large free and
-allocate cycles. No APK with this fix exists yet, and it has not been tested
-on a phone. **Keep using v1.0.1 to play.**
+- **Your v1.0.1 progress does not carry over.** v1.0.2 starts with fresh
+  saves. Android keeps each app's saves private, so they can't be copied.
+- **To keep your old progress, don't uninstall v1.0.1.** Uninstalling it
+  deletes those saves.
+- Future versions will update v1.0.2 normally and keep its saves.
 
-**Workaround until then:** Choose **Menu → Quit to Main Menu** to save. Fully
-close the app, reopen it, and continue into the boss fight from a fresh
-session.
+The source change is in
+[patches/Bookworm-Adventures-vol2-heap-reuse.patch](patches/Bookworm-Adventures-vol2-heap-reuse.patch),
+on top of the build 26 runtime.
+
+[v1.0.1 (build 26)](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.1)
+remains available.
 
 ## Install or update
 
 - **Requirements:** Android 8.0 or newer (API 26+) on a 64-bit (`arm64-v8a`)
   or 32-bit (`armeabi-v7a`) ARM phone. In-game 3D requires a working hardware
   OpenGL ES driver.
-- **First install:** Open `Bookworm-Adventures-v1.0.1.apk` on your
-  device and follow Android's install prompts.
-- **Updating:** In the game, choose **Menu → Quit to Main Menu** to save.
-  Open the new APK and choose **Update**. **Do not uninstall the old app or
-  clear its data.** Both can erase your local saves. Android may reject an
-  update if the installed APK was signed with a different key.
+- **First install:** Open `Bookworm-Adventures-v1.0.2.apk` on your
+  device and follow Android's install prompts. If you have v1.0.1, it stays
+  installed as a separate app (see above).
+- **Updating (from v1.0.2 onward):** In the game, choose **Menu → Quit to
+  Main Menu** to save. Open the new APK and choose **Update**. **Do not
+  uninstall the old app or clear its data.** Both can erase your local saves.
 
 ## Earlier fixes (build 23)
 
