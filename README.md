@@ -24,11 +24,13 @@ long session. Freed memory was never returned to the top of the arena. Large
 `VirtualAlloc` blocks never reused freed space, and growing a buffer always
 moved it. A big allocation at a chapter transition could then fail.
 
-The [heap reuse patch](patches/Bookworm-Adventures-vol2-heap-reuse.patch)
+The [heap reuse patch](patches/Bookworm-Adventures-vol2-heap-reuse.patch),
+also attached to the
+[v1.0.2 pre-release](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.2),
 fixes the allocator. It applies on top of the build 26 runtime. Host unit
 tests pass, including a regression test that repeats 400 large free and
 allocate cycles. No APK with this fix exists yet, and it has not been tested
-on a phone.
+on a phone. **Keep using v1.0.1 to play.**
 
 **Workaround until then:** Choose **Menu → Quit to Main Menu** to save. Fully
 close the app, reopen it, and continue into the boss fight from a fresh
