@@ -15,6 +15,25 @@ Build 26 includes both 64-bit and 32-bit ARM support. [Release notes](https://gi
 
 SHA-256 (build 26): `333815291d43cf466414b4decb194d13286b012f8bad72937edb5403f7cd54a4`
 
+## Known issue: Vol. 2 crash after the Book 5, Chapter 4 boss
+
+Some players report that Vol. 2 closes after the boss fight in
+*Book 5: The Monkey King*, Chapter 4, *Years of Training*. The most likely
+cause is the memory arena the recompiled game runs in, which runs out over a
+long session. Freed memory was never returned to the top of the arena. Large
+`VirtualAlloc` blocks never reused freed space, and growing a buffer always
+moved it. A big allocation at a chapter transition could then fail.
+
+The [heap reuse patch](patches/Bookworm-Adventures-vol2-heap-reuse.patch)
+fixes the allocator. It applies on top of the build 26 runtime. Host unit
+tests pass, including a regression test that repeats 400 large free and
+allocate cycles. No APK with this fix exists yet, and it has not been tested
+on a phone.
+
+**Workaround until then:** Choose **Menu → Quit to Main Menu** to save. Fully
+close the app, reopen it, and continue into the boss fight from a fresh
+session.
+
 ## Install or update
 
 - **Requirements:** Android 8.0 or newer (API 26+) on a 64-bit (`arm64-v8a`)

@@ -1,0 +1,160 @@
+--- a/runtime/src/process.rs
++++ b/runtime/src/process.rs
+@@ -63,6 +63,59 @@
+         Ok(())
+     }
+     #[test]
++    fn freed_top_returns_to_bump_pointer() -> R<()> {
++        let mut p = Process::new(&[0; 16], "", 0x400000, 0x696030, "BookwormAdventuresVol2.exe")?;
++        let a = p.alloc(4096, false)?;
++        let b = p.alloc(4096, false)?;
++        let c = p.alloc(4096, false)?;
++        assert!(p.dealloc(b));
++        assert_eq!(p.free.get(&b), Some(&4096));
++        // Freeing the top block also absorbs the hole below it.
++        assert!(p.dealloc(c));
++        assert_eq!((p.next, p.free.len()), (b, 0));
++        assert!(p.dealloc(a));
++        assert_eq!((p.next, p.free.len()), (HEAP, 0));
++        Ok(())
++    }
++    #[test]
++    fn long_session_churn_does_not_exhaust_arena() -> R<()> {
++        // Chapter transitions repeatedly free and recreate large surfaces and
++        // VirtualAlloc regions of slightly different sizes. That used to push
++        // the bump pointer up for every cycle until allocation failed.
++        let mut p = Process::new(&[0; 16], "", 0x400000, 0x696030, "BookwormAdventuresVol2.exe")?;
++        let keep = p.alloc(1 << 20, false)?;
++        let mut high = 0;
++        for round in 0..400u32 {
++            let small = p.alloc(64 + round % 7 * 16, false)?;
++            let surface = p.alloc(1600 * 1200 * 4 + round * 4096, true)?;
++            let addr = p.virtual_alloc(0x40_0000 + round * 4096);
++            assert_ne!(addr, 0, "round {round}");
++            assert_eq!(addr % 65536, 0);
++            assert_ne!(surface, 0, "round {round}");
++            assert!(p.dealloc(addr));
++            assert!(p.dealloc(surface));
++            assert!(p.dealloc(small));
++            high = high.max(p.next);
++        }
++        assert!(high < HEAP + (64 << 20), "arena grew to {:#x}", high);
++        assert!(p.dealloc(keep));
++        assert_eq!(p.next, HEAP);
++        Ok(())
++    }
++    #[test]
++    fn realloc_grows_in_place() -> R<()> {
++        let mut p = Process::new(&[0; 16], "", 0x400000, 0x696030, "BookwormAdventuresVol2.exe")?;
++        let a = p.alloc(256, false)?;
++        let b = p.alloc(256, false)?;
++        let _c = p.alloc(256, false)?;
++        assert!(p.dealloc(b));
++        assert!(p.grow_in_place(a, 256, 384, true));
++        assert_eq!(p.allocations[&a], 384);
++        assert_eq!(p.free.get(&(a + 384)), Some(&128));
++        assert!(!p.grow_in_place(a, 384, 1024, false));
++        Ok(())
++    }
++    #[test]
+     fn volume_one_keeps_its_original_bounds() -> R<()> {
+         let mut p = Process::new(&[0; 16], "", 0x400000, 0x736fe4, "BookwormAdventures.exe")?;
+         assert_eq!((p.cpu.mem.limit, p.arena_end), (DEFAULT_END, DEFAULT_END));
+@@ -175,16 +228,65 @@
+             if used+bytes as u64>limit as u64{self.last_error=8;return Ok(0)}
+         }
+         let Some(size)=bytes.max(1).checked_add(15).map(|x|x&!15)else{return Ok(0)};
+-        let p=if let Some((&p,&n))=self.free.iter().find(|(_,n)|**n>=size){
+-            self.free.remove(&p);if n>size{self.free.insert(p+size,n-size);}p
+-        }else{let p=self.next;let Some(end)=self.next.checked_add(size)else{return Ok(0)};
++        let p=if let Some(p)=self.take_free(size,16){p}
++        else{let p=self.next;let Some(end)=self.next.checked_add(size)else{return Ok(0)};
+             if !self.ensure_guest_end(end){return Ok(0)}self.next=end;p};
+         self.owner.insert(p,handle);self.allocations.insert(p,size);if zero{self.cpu.mem.bytes[p as usize..(p+size)as usize].fill(0)}Ok(p)
+     }
++    // First fit with alignment. Leading and trailing slack stay reusable.
++    fn take_free(&mut self,size:u32,align:u32)->Option<u32>{
++        let (block,n,start)=self.free.iter().find_map(|(&b,&n)|{
++            let start=b.checked_next_multiple_of(align)?;let pad=start-b;
++            (n>=pad&&n-pad>=size).then_some((b,n,start))})?;
++        self.free.remove(&block);
++        if start>block{self.free.insert(block,start-block);}
++        let tail=block+n-(start+size);if tail>0{self.free.insert(start+size,tail);}
++        Some(start)
++    }
++    // Return a range to the arena. Coalesce with neighbours, and give a range
++    // that reaches the bump pointer back to the top. Before this, everything
++    // freed stayed in the hole list forever, so the bump pointer only grew.
++    // VirtualAlloc and large surfaces never reused holes, and over a long
++    // Vol. 2 session (e.g. Book 5, Chapter 4's boss) the 320 MiB arena ran out.
++    fn release_range(&mut self,mut start:u32,mut n:u32){
++        if n==0{return}
++        if let Some((&k,&m))=self.free.range(..start).next_back(){if k+m==start{self.free.remove(&k);start=k;n+=m}}
++        if let Some(m)=self.free.remove(&(start+n)){n+=m}
++        if start+n==self.next{
++            self.next=start;
++            // Freeing the top can expose another hole that now touches it.
++            if let Some((&k,&m))=self.free.range(..start).next_back(){if k+m==start{self.free.remove(&k);self.next=k}}
++        }else{self.free.insert(start,n);}
++    }
+     pub fn dealloc(&mut self,p:u32)->bool{
+-        self.owner.remove(&p);let Some(mut n)=self.allocations.remove(&p)else{return false}; let mut start=p;
+-        if let Some((&k,&m))=self.free.range(..p).next_back(){if k+m==p{self.free.remove(&k);start=k;n+=m}}
+-        if let Some(m)=self.free.remove(&(start+n)){n+=m}self.free.insert(start,n);true
++        self.owner.remove(&p);let Some(n)=self.allocations.remove(&p)else{return false};
++        self.release_range(p,n);true
++    }
++    // VirtualAlloc(NULL, n, ...): zeroed, 64 KiB aligned, no heap owner.
++    // Reuse a freed aligned range before growing the arena.
++    fn virtual_alloc(&mut self,n:u32)->u32{
++        let Some(count)=n.checked_next_multiple_of(4096)else{return 0};
++        let aligned=if let Some(p)=self.take_free(count,65536){p}else{
++            let gap=self.next;let aligned=gap.next_multiple_of(65536);
++            if !aligned.checked_add(count).is_some_and(|x|self.ensure_guest_end(x)){return 0}
++            self.next=aligned+count;
++            // Keep the alignment padding reusable instead of losing it.
++            if aligned>gap{self.free.insert(gap,aligned-gap);}
++            aligned};
++        self.allocations.insert(aligned,count);self.cpu.mem.bytes[aligned as usize..(aligned+count)as usize].fill(0);aligned
++    }
++    // Grow an allocation without moving it, if the bytes after it are free.
++    fn grow_in_place(&mut self,ptr:u32,old:u32,size:u32,zero:bool)->bool{
++        let end=ptr+old;let Some(new_end)=ptr.checked_add(size)else{return false};let extra=size-old;
++        if end==self.next{
++            if !self.ensure_guest_end(new_end){return false}self.next=new_end;
++        }else if let Some(&n)=self.free.get(&end){
++            if n<extra{return false}
++            self.free.remove(&end);if n>extra{self.free.insert(new_end,n-extra);}
++        }else{return false}
++        self.allocations.insert(ptr,size);
++        if zero{self.cpu.mem.bytes[end as usize..new_end as usize].fill(0)}
++        true
+     }
+     #[cfg(not(target_os="android"))]
+     pub fn host_chapter_memory(&self)->String{
+@@ -436,10 +538,7 @@
+                 else if addr!=0{
+                     if self.allocations.range(..=addr).next_back().is_some_and(|(&p,&size)|addr as u64+n as u64<=p as u64+size as u64){(4,addr)}else{self.last_error=487;(4,0)}
+                 }else{
+-                    let aligned=self.next.next_multiple_of(65536);let count=n.checked_next_multiple_of(4096).unwrap_or(u32::MAX);
+-                    if aligned.checked_add(count).is_some_and(|x|self.ensure_guest_end(x)){
+-                        self.allocations.insert(aligned,count);self.next=aligned+count;self.cpu.mem.bytes[aligned as usize..self.next as usize].fill(0);(4,aligned)
+-                    }else{self.last_error=8;(4,0)}
++                    let v=self.virtual_alloc(n);if v==0{self.last_error=8}(4,v)
+                 }}
+             "VirtualFree"=>{let ptr=a!(0);let size=a!(1);let typ=a!(2);
+                 if typ==0x8000&&size==0&&!self.owner.contains_key(&ptr)&&self.allocations.contains_key(&ptr){(3,self.dealloc(ptr)as u32)}
+@@ -573,7 +672,12 @@
+             "HeapSize" if self.owner.get(&a!(2))==Some(&a!(0))=>(3,*self.allocations.get(&a!(2)).unwrap_or(&u32::MAX)),
+             "HeapReAlloc" if self.owner.get(&a!(2))==Some(&a!(0))=>{
+                 let ptr=a!(2);let bytes=a!(3);let old=self.allocations.get(&ptr).copied().unwrap_or(0);
+-                if old==0{(4,0)}else if bytes<=old{(4,ptr)}else if a!(1)&16!=0{(4,0)}else{let out=self.heap_alloc(a!(0),bytes,a!(1)&8!=0)?;
++                let size=bytes.max(1).checked_add(15).map(|x|x&!15);
++                let heap=a!(0);let flags=a!(1);let limit=self.heaps.get(&heap).copied().unwrap_or(0);
++                let fits=limit==0||size.is_some_and(|s|self.owner.iter().filter(|(_,h)|**h==heap).map(|(p,_)|self.allocations[p]as u64).sum::<u64>()-old as u64+s as u64<=limit as u64);
++                if old==0{(4,0)}else if bytes<=old{(4,ptr)}
++                else if fits&&size.is_some_and(|s|self.grow_in_place(ptr,old,s,flags&8!=0)){(4,ptr)}
++                else if a!(1)&16!=0{(4,0)}else{let out=self.heap_alloc(a!(0),bytes,a!(1)&8!=0)?;
+                     if out!=0{self.cpu.mem.bytes.copy_within(ptr as usize..(ptr+old)as usize,out as usize);self.dealloc(ptr);}(4,out)}}
+             "GetStartupInfoA"|"GetStartupInfoW"=>{let p=a!(0);self.cpu.mem.load(p,&[0;68])?;self.cpu.mem.write(p,4,68)?;(1,0)}
+             "GetVersionExA"|"GetVersionExW"=>{let ptr=a!(0);let n=self.cpu.mem.read(ptr,4)?;
