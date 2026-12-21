@@ -1,0 +1,58 @@
+--- a/runtime/src/process.rs
++++ b/runtime/src/process.rs
+@@ -16,9 +16,10 @@
+ const END:u32=0x7fff0000;
+ const HEAP_HANDLE:u32=0x0e000001;
+ const DEFAULT_END:u32=0x1000_0000;
+-// Vol. 2 keeps both decompressed art and DirectDraw storage in its x86 heap.
+-// Book 4's first boss can exceed the old 224 MiB usable arena. Reserve up
+-// to 320 MiB of heap there, not 320 MiB of initialized backing per process.
+-// This stays below the 0x50xx_xxxx device/window and 0x68xx_xxxx DLL spaces.
++// Vol. 1 and Vol. 2 keep both decompressed art and DirectDraw storage in their x86 heap.
++// Late-chapter boss transitions (e.g. Vol. 1 Book 2 Ch 8, Vol. 2 Book 4 Ch 1) can spike
++// past the old 224 MiB usable arena. Reserve up to 320 MiB lazily without initializing
++// backing pages up front. This stays below the 0x50xx_xxxx device/window and 0x68xx_xxxx DLL spaces.
+ const A2_END:u32=0x1600_0000;
+ const COMMIT_STEP:u32=1<<20;
+@@ -116,22 +117,31 @@
+         Ok(())
+     }
+     #[test]
+-    fn volume_one_keeps_its_original_bounds() -> R<()> {
++    fn volume_one_uses_lazy_expanded_arena() -> R<()> {
+         let mut p = Process::new(&[0; 16], "", 0x400000, 0x736fe4, "BookwormAdventures.exe")?;
+-        assert_eq!((p.cpu.mem.limit, p.arena_end), (DEFAULT_END, DEFAULT_END));
+-        assert_eq!(p.alloc(DEFAULT_END - HEAP + 1, false)?, 0);
+-        assert!(!p.ensure_guest_end(DEFAULT_END + 1));
+-        assert!(p.cpu.mem.read(DEFAULT_END, 1).is_err());
++        assert_eq!((p.cpu.mem.limit, p.arena_end), (HEAP, A2_END));
++        let base = p.cpu.mem.bytes.as_ptr();
++        assert!(p.cpu.mem.read(HEAP, 1).is_err());
++        assert_eq!(p.alloc(DEFAULT_END - HEAP - 16384, false)?, HEAP);
++        let size = 32 << 20;
++        let data = p.alloc(size, true)?;
++        assert_eq!(data, DEFAULT_END - 16384);
++        assert!(p.cpu.mem.limit > DEFAULT_END);
++        assert_eq!(p.cpu.mem.bytes.as_ptr(), base);
++        assert_eq!(p.cpu.mem.read(data + size - 4, 4)?, 0);
++        assert_eq!(p.alloc(A2_END - p.next + 16, false)?, 0);
++        assert!(!p.ensure_guest_end(A2_END + 1));
+         Ok(())
+     }
+ }
+ impl Process{
+     pub fn new(image:&[u8],iat:&str,base:u32,entry:u32,exe:&str)->R<Self>{
+         if base<0x200000 || image.len()+base as usize>0x01000000 {return Err(Fault::Unmapped(base,0))}
+-        let a2=(base,entry,exe)==(0x400000,0x696030,"BookwormAdventuresVol2.exe");
+-        let arena_end=if a2{A2_END}else{DEFAULT_END};
+-        let mut c=Cpu::new(if a2{0}else{DEFAULT_END});
+-        if a2{
++        let expanded=matches!((base,entry,exe),
++            (0x400000,0x736fe4,"BookwormAdventures.exe")|
++            (0x400000,0x696030,"BookwormAdventuresVol2.exe"));
++        let arena_end=if expanded{A2_END}else{DEFAULT_END};
++        let mut c=Cpu::new(if expanded{0}else{DEFAULT_END});
++        if expanded{
+             // Reserve once so growth between guest calls never relocates the
+             // translator's byte buffer. Never expose uninitialized capacity.
+             c.mem.bytes.try_reserve_exact(arena_end as usize).map_err(|_|Fault::Unmapped(arena_end,0))?;
