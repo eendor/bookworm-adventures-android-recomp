@@ -1,0 +1,473 @@
+diff --git a/android/AndroidManifest.xml b/android/AndroidManifest.xml
+index c3594c4..90edf9c 100644
+--- a/android/AndroidManifest.xml
++++ b/android/AndroidManifest.xml
+@@ -1,4 +1,4 @@
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ph.eendor.bookwormadventures" android:versionCode="28" android:versionName="1.0.3">
++<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ph.eendor.bookwormadventures" android:versionCode="29" android:versionName="1.0.4">
+     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+     <uses-feature android:name="android.hardware.touchscreen" android:required="true"/>
+     <application android:label="Bookworm Adventures" android:icon="@mipmap/adventures" android:roundIcon="@mipmap/adventures" android:hasCode="false" android:resizeableActivity="false" android:allowBackup="false"
+diff --git a/android/gles_accel.rs b/android/gles_accel.rs
+index 3487834..85d1906 100644
+--- a/android/gles_accel.rs
++++ b/android/gles_accel.rs
+@@ -599,7 +599,10 @@ impl GlesAccel {
+             Some(i) => i,
+             None => {
+                 if self.shaders.len() >= 64 {
+-                    return Err("too many D3D shader variants".into());
++                    // Rebuild on demand instead of ending the game.
++                    for old in self.shaders.drain(..) {
++                        glDeleteProgram(old.program)
++                    }
+                 }
+                 self.shaders.push(Shader::build(key)?);
+                 self.shaders.len() - 1
+@@ -746,6 +749,25 @@ impl GlesAccel {
+         Ok(())
+     }
+ 
++    unsafe fn purge(&mut self) -> Res<()> {
++        let mut old = self.context.enter()?;
++        for t in self.textures.drain(..) {
++            glDeleteTextures(1, &t.name)
++        }
++        self.cache_bytes = 0;
++        self.bound = 0;
++        self.extent = (0, 0); // Reallocate the render target too.
++        self.staging = Vec::new();
++        self.readback = Vec::new();
++        self.vertices = Vec::new();
++        for _ in 0..8 {
++            if glGetError() == 0 {
++                break;
++            }
++        }
++        old.restore()
++    }
++
+     fn self_test(&mut self) -> Res<()> {
+         // Upload an asymmetric 2x2 ARGB texture and sample both triangles.
+         // This is intentionally the same command path as guest gameplay.
+@@ -906,6 +928,17 @@ impl GlesAccel {
+ }
+ impl Accelerator for GlesAccel {
+     fn render(&mut self, target: Surface, commands: &[Command], memory: &mut [u8]) -> Res<()> {
+-        unsafe { self.render_checked(target, commands, memory) }
++        unsafe {
++            match self.render_checked(target, commands, memory) {
++                // Chapter changes load many textures at once. Drop the whole
++                // cache and draw the scene again before giving up on 3D.
++                Err(e) if e.contains("GLES 0x505") || e.contains("no memory") => {
++                    self.purge()?;
++                    self.render_checked(target, commands, memory)
++                        .map_err(|again| format!("{again} (after {e})"))
++                }
++                result => result,
++            }
++        }
+     }
+ }
+diff --git a/android/gles_ffi.rs b/android/gles_ffi.rs
+index 525e1bf..5233f3e 100644
+--- a/android/gles_ffi.rs
++++ b/android/gles_ffi.rs
+@@ -49,6 +49,7 @@ unsafe extern "C" {
+     pub(super) fn glGetProgramiv(p: u32, k: u32, v: *mut i32);
+     pub(super) fn glGetProgramInfoLog(p: u32, n: i32, k: *mut i32, v: *mut c_char);
+     pub(super) fn glUseProgram(p: u32);
++    pub(super) fn glDeleteProgram(p: u32);
+     pub(super) fn glGetUniformLocation(p: u32, name: *const c_char) -> i32;
+     pub(super) fn glUniform2f(loc: i32, x: f32, y: f32);
+     pub(super) fn glUniform4f(loc: i32, x: f32, y: f32, z: f32, w: f32);
+diff --git a/android/lib.rs b/android/lib.rs
+index e9e3dda..e714a90 100644
+--- a/android/lib.rs
++++ b/android/lib.rs
+@@ -335,7 +335,7 @@ unsafe fn load_volume(a:usize,manager:usize,slot:&'static str,step:Step,
+     result
+ }
+ unsafe fn worker(a:usize,manager:usize,shared:Arc<Shared>,slot:&'static str,step:Step,
+-                 accelerator:Option<gles_accel::GlesAccel>)->Result<(),String>{
++                 accelerator:Option<gles_accel::GlesAccel>,live:&Live)->Result<(),String>{
+     let mut awaiting_3d=accelerator.is_some();
+     let mut first_3d=None;
+     let (mut p,mut saves)=load_volume(a,manager,slot,step,accelerator)?;
+@@ -352,17 +352,23 @@ unsafe fn worker(a:usize,manager:usize,shared:Arc<Shared>,slot:&'static str,step
+     }
+     let mut keyboard_up=false;let mut keyboard_seen=0u32;
+     let mut contacts=Vec::with_capacity(16);
++    let mut save_retry:Option<Instant>=None;
++    live.set(true);
+     let mut paused=false;let mut posted=0;let mut audio=audio::Output::new();let mut next_audio=std::time::Instant::now();
+     while !shared.done.load(Ordering::Acquire){
+-        if !shared.running.load(Ordering::Acquire)||shared.surface.lock().unwrap().ptr==0{if !paused{audio.pause();p.suspend_audio();p.movie_pause();saves.sync(&p,true)?;paused=true}thread::sleep(Duration::from_millis(12));continue}
++        if !shared.running.load(Ordering::Acquire)||shared.surface.lock().unwrap().ptr==0{if !paused{audio.pause();p.suspend_audio();p.movie_pause();if let Err(e)=saves.sync(&p,true){graphics_log(6,&format!("save failed: {e}"))}live.set(false);paused=true}thread::sleep(Duration::from_millis(12));continue}
++        if paused{live.set(true)}
+         paused=false;
+         std::mem::swap(&mut contacts,&mut *shared.touch.lock().unwrap());
+         for(action,x,y)in contacts.drain(..){
+             let now=p.started.elapsed().as_millis()as u32;
+             if action==20{p.gui.key(x as u32,y as u32,now)}else{p.gui.touch(action,x,y,now)}
+         }
+-        match p.slice(step,120_000){Ok(None)=>{},Ok(Some(_))=>{saves.sync(&p,true)?;audio.pause();return Ok(())},
+-            Err(e)=>return Err(saves.on_fault(&p,format!("{slot} guest fault {e:x?} pc {:x} last {}",p.cpu.eip,p.last_import)))}
++        match p.slice(step,120_000){Ok(None)=>{},Ok(Some(code))=>{saves.sync(&p,true)?;audio.pause();
++                // 3 is the C runtime's abort(). Anything else is a normal quit.
++                if code==3||p.alert.is_some(){return Err(format!("{slot} exit {code} {} {}",p.alert.as_deref().unwrap_or("abort"),p.memory_note()))}
++                return Ok(())},
++            Err(e)=>return Err(saves.on_fault(&p,format!("{slot} {e:x?} pc {:x} {} {}{}",p.cpu.eip,p.last_import.rsplit('!').next().unwrap_or(""),p.memory_note(),p.alert.as_deref().map(|s|format!(" {s}")).unwrap_or_default())))}
+         if p.gui.frame!=posted {
+             // The name box is up while the New User screen shows: open the
+             // keyboard for it, and close it when the screen goes.
+@@ -382,7 +388,12 @@ unsafe fn worker(a:usize,manager:usize,shared:Arc<Shared>,slot:&'static str,step
+                 }
+             }
+         }
+-        saves.sync(&p,false)?;
++        // A failed autosave keeps the previous file intact. Try again later
++        // instead of throwing the player out of a running game.
++        if save_retry.is_none_or(|t|Instant::now()>=t){
++            save_retry=None;
++            if let Err(e)=saves.sync(&p,false){graphics_log(6,&format!("autosave failed: {e}"));save_retry=Some(Instant::now()+Duration::from_secs(5))}
++        }
+         if Instant::now()>=next_audio{
+             next_audio=Instant::now()+Duration::from_millis(4);
+             if let Err(msg)=audio.pump(&mut p){if let Ok(m)=CString::new(msg){__android_log_write(5,c"Adventures".as_ptr(),m.as_ptr());}next_audio=Instant::now()+Duration::from_secs(1)}
+@@ -392,6 +403,14 @@ unsafe fn worker(a:usize,manager:usize,shared:Arc<Shared>,slot:&'static str,step
+     }
+     saves.sync(&p,true)
+ }
++/// Present only while a game runs in the foreground. If it is still there at
++/// the next launch, the process was killed instead of stopping by itself.
++struct Live(Option<std::path::PathBuf>);
++impl Live{
++    fn set(&self,on:bool){if let Some(p)=&self.0{let _=if on{std::fs::write(p,[])}else{std::fs::remove_file(p)};}}
++}
++/// One line, short enough for the launcher's notice bar.
++fn brief(text:&str)->String{text.chars().map(|c|if c.is_control(){' '}else{c}).take(84).collect()}
+ unsafe fn graphics_log(level:i32,message:&str){
+     if let Ok(msg)=CString::new(message){
+         __android_log_write(level,c"Adventures".as_ptr(),msg.as_ptr());
+@@ -412,7 +431,22 @@ unsafe fn session(a:usize,manager:usize,shared:&Arc<Shared>)->Result<(),String>{
+     let marker=setting.as_ref().map(|p|p.with_file_name("es2-preflight"));
+     let interrupted=marker.as_ref().is_some_and(|p|p.exists());
+     if interrupted {if let Some(path)=&marker{let _=std::fs::remove_file(path);}}
+-    let mut retry=None;
++    let live=Live(setting.as_ref().map(|p|p.with_file_name("session-live")));
++    let report=setting.as_ref().map(|p|p.with_file_name("last-panic"));
++    let mut retry:Option<String>=report.as_ref().and_then(|p|std::fs::read_to_string(p).ok()).map(|s|brief(&format!("Last crash: {s}")))
++        .or_else(||live.0.as_ref().filter(|p|p.exists()).map(|_|"Last game was closed by Android (low memory or driver)".to_owned()));
++    live.set(false);
++    if let Some(path)=report{
++        let _=std::fs::remove_file(&path);
++        // Release builds abort on panic. Leave the location for the next launch.
++        std::panic::set_hook(Box::new(move|info|{
++            let place=info.location().map(|l|format!("{}:{}",l.file().rsplit(['/','\\']).next().unwrap_or(""),l.line())).unwrap_or_default();
++            let what=info.payload().downcast_ref::<String>().map(String::as_str).or_else(||info.payload().downcast_ref::<&str>().copied()).unwrap_or("");
++            let text=format!("{place} {what}");
++            let _=std::fs::write(&path,&text);
++            unsafe{graphics_log(6,&text)}
++        }));
++    }
+     loop {
+         if shared.done.load(Ordering::Acquire){break}
+         let probe=if interrupted {
+@@ -441,12 +475,14 @@ unsafe fn session(a:usize,manager:usize,shared:&Arc<Shared>)->Result<(),String>{
+                 None
+             }
+         };
+-        let notice=if gpu.is_none(){Some("3D unavailable on this device")}else{retry.take()};
+-        let Some(n)=choose(shared,setting.as_deref(),notice)? else{break};
++        let notice=retry.take().or_else(||gpu.is_none().then(||"3D unavailable on this device".to_owned()));
++        let Some(n)=choose(shared,setting.as_deref(),notice.as_deref())? else{break};
+         let(slot,step):(&'static str,Step)=if n==0{("a1",volume_one::step)}else{("a2",volume_two::step)};
+-        if let Err(reason)=worker(a,manager,shared.clone(),slot,step,gpu) {
++        let result=worker(a,manager,shared.clone(),slot,step,gpu,&live);
++        live.set(false);
++        if let Err(reason)=result {
+             graphics_log(6,&reason);
+-            retry=Some(if reason.starts_with("3D backend:"){"3D error. Tap to retry."}else{"Game stopped. Tap to retry."});
++            retry=Some(brief(&format!("Stopped: {reason}")));
+             shared.surface.lock().unwrap().redraw=true;
+         }
+     }
+diff --git a/runtime/src/bass.rs b/runtime/src/bass.rs
+index bb4ad53..92b5214 100644
+--- a/runtime/src/bass.rs
++++ b/runtime/src/bass.rs
+@@ -137,6 +137,7 @@ impl Process{
+                     self.cpu.mem.bytes.get(source as usize+offset..source as usize+offset+len).map(Arc::<[u8]>::from)
+                 }else{
+                     let path=self.string(source,flags&0x80000000!=0,2048)?;self.files.last_path.clone_from(&path);
++                    if let Some(k)=Files::key(&path){self.files.open_packed(&k);}
+                     Files::key(&path).and_then(|k|self.files.content(&k)).and_then(|d|d.get(offset..if len==0{d.len()}else{offset+len})).map(Arc::<[u8]>::from)
+                 };
+                 let Some(bytes)=data else{bad!(5,2,0)};let Some(track)=Stream::new(bytes,flags)else{bad!(5,41,0)};
+diff --git a/runtime/src/flash.rs b/runtime/src/flash.rs
+index d4254ea..1a452a5 100644
+--- a/runtime/src/flash.rs
++++ b/runtime/src/flash.rs
+@@ -195,6 +195,7 @@ impl Process{
+                 let path=self.string(a!(1),true,384)?;
+                 let Some(name)=Files::key(&path)else{return self.reply(2,BAD)};
+                 if !name.ends_with(".swf")||!name.starts_with("images/cutscenes/")&&name!="images/upsell/trailer.swf"{return self.reply(2,BAD)}
++                self.files.open_packed(&name);
+                 let Some(bytes)=self.files.assets.get(&name)else{return self.reply(2,0x80070002)};
+                 let mov=Movie::open(bytes).map_err(|_|Fault::Unsupported(p))?;
+                 #[cfg(not(target_os="android"))]println!("movie loaded {name} frames {} rate {}",mov.count,mov.rate);
+diff --git a/runtime/src/process.rs b/runtime/src/process.rs
+index 6aa8855..12ae8d6 100644
+--- a/runtime/src/process.rs
++++ b/runtime/src/process.rs
+@@ -21,8 +21,16 @@ const DEFAULT_END:u32=0x1000_0000;
+ // past the old 224 MiB usable arena. Reserve up to 320 MiB lazily without initializing
+ // backing pages up front. This stays below the 0x50xx_xxxx device/window and 0x68xx_xxxx DLL spaces.
+ const A2_END:u32=0x1600_0000;
++// Largest reservation first. It is address space, not RAM: pages are committed
++// in COMMIT_STEP units as the guest needs them, in any book or chapter. 32-bit
++// phones cannot spare more contiguous space, so they keep smaller bounds.
++#[cfg(target_pointer_width="64")]const ARENA_ENDS:&[u32]=&[0x2a00_0000,A2_END,DEFAULT_END];
++#[cfg(not(target_pointer_width="64"))]const ARENA_ENDS:&[u32]=&[A2_END,DEFAULT_END];
+ const COMMIT_STEP:u32=1<<20;
+-const _:()=assert!(STACK<HEAP && HEAP<DEFAULT_END && DEFAULT_END<A2_END && A2_END<0x5000_0000);
++// Freed blocks this large give their physical pages back to the system.
++const DECOMMIT:u32=1<<20;
++#[cfg(target_os="android")]extern "C"{fn madvise(addr:*mut std::ffi::c_void,len:usize,advice:i32)->i32;}
++const _:()=assert!(STACK<HEAP && HEAP<DEFAULT_END && DEFAULT_END<A2_END && ARENA_ENDS[0]>=A2_END && ARENA_ENDS[0]<0x5000_0000);
+ 
+ pub struct Process{
+     art:art::Art,fast_calls:Vec<(u8,String)>,
+@@ -31,6 +39,7 @@ pub struct Process{
+     heaps:BTreeMap<u32,u32>,owner:BTreeMap<u32,u32>,modules:BTreeMap<u32,String>,loaded:BTreeMap<u32,u32>,pinned:usize,next_handle:u32,
+     allocations:BTreeMap<u32,u32>,free:BTreeMap<u32,u32>,next:u32,arena_end:u32,pub(crate) tls:Vec<Option<u32>>,pub(crate) fls:Vec<Option<(u32,u32)>>,
+     critical:BTreeMap<u32,u32>,filter:u32,mode:u32,
++    exhausted:u32,pub alert:Option<String>,
+ }
+ #[cfg(test)]
+ mod arena_tests {
+@@ -53,9 +62,9 @@ mod arena_tests {
+         p.cpu.mem.write(data + size - 4, 4, 0xabcdef12)?;
+         assert_eq!(p.cpu.mem.read(data + size - 4, 4)?, 0xabcdef12);
+         assert!(p.cpu.mem.read(p.cpu.mem.limit, 1).is_err());
+-        assert_eq!(p.alloc(A2_END - p.next + 16, false)?, 0);
++        assert_eq!(p.alloc(p.arena_end - p.next + 16, false)?, 0);
+         assert_eq!(p.alloc(u32::MAX, false)?, 0);
+-        assert!(!p.ensure_guest_end(A2_END + 1));
++        assert!(!p.ensure_guest_end(p.arena_end + 1));
+         assert_eq!(p.cpu.mem.limit, DEFAULT_END + COMMIT_STEP);
+         assert!(p.dealloc(data));
+         assert_eq!(p.alloc(size, true)?, data);
+@@ -116,9 +125,17 @@ mod arena_tests {
+         Ok(())
+     }
+     #[test]
++    fn exhaustion_is_reported_for_the_stop_message() -> R<()> {
++        let mut p = Process::new(&[0; 16], "", 0x400000, 0x736fe4, "BookwormAdventures.exe")?;
++        assert!(p.memory_note().starts_with("mem 0/") && !p.memory_note().contains("FULL"));
++        assert_eq!(p.alloc(p.arena_end - HEAP + 16, false)?, 0);
++        assert!(p.memory_note().contains("FULL"));
++        Ok(())
++    }
++    #[test]
+     fn volume_one_uses_lazy_expanded_arena() -> R<()> {
+         let mut p = Process::new(&[0; 16], "", 0x400000, 0x736fe4, "BookwormAdventures.exe")?;
+-        assert_eq!((p.cpu.mem.limit, p.arena_end), (HEAP, A2_END));
++        assert_eq!((p.cpu.mem.limit, p.arena_end), (HEAP, ARENA_ENDS[0]));
+         let base = p.cpu.mem.bytes.as_ptr();
+         assert!(p.cpu.mem.read(HEAP, 1).is_err());
+         assert_eq!(p.alloc(DEFAULT_END - HEAP - 16384, false)?, HEAP);
+@@ -128,8 +145,8 @@ mod arena_tests {
+         assert!(p.cpu.mem.limit > DEFAULT_END);
+         assert_eq!(p.cpu.mem.bytes.as_ptr(), base);
+         assert_eq!(p.cpu.mem.read(data + size - 4, 4)?, 0);
+-        assert_eq!(p.alloc(A2_END - p.next + 16, false)?, 0);
+-        assert!(!p.ensure_guest_end(A2_END + 1));
++        assert_eq!(p.alloc(p.arena_end - p.next + 16, false)?, 0);
++        assert!(!p.ensure_guest_end(p.arena_end + 1));
+         Ok(())
+     }
+ }
+@@ -139,12 +156,13 @@ impl Process{
+         let expanded=matches!((base,entry,exe),
+             (0x400000,0x736fe4,"BookwormAdventures.exe")|
+             (0x400000,0x696030,"BookwormAdventuresVol2.exe"));
+-        let arena_end=if expanded{A2_END}else{DEFAULT_END};
++        let mut arena_end=DEFAULT_END;
+         let mut c=Cpu::new(if expanded{0}else{DEFAULT_END});
+         if expanded{
+             // Reserve once so growth between guest calls never relocates the
+             // translator's byte buffer. Never expose uninitialized capacity.
+-            c.mem.bytes.try_reserve_exact(arena_end as usize).map_err(|_|Fault::Unmapped(arena_end,0))?;
++            arena_end=ARENA_ENDS.iter().copied().find(|&end|c.mem.bytes.try_reserve_exact(end as usize).is_ok())
++                .ok_or(Fault::Unmapped(DEFAULT_END,0))?;
+             c.mem.bytes.resize(HEAP as usize,0);
+             c.mem.limit=HEAP;
+         }
+@@ -182,7 +200,7 @@ impl Process{
+             fast_calls[((addr-IAT)/16)as usize]=(k,name.clone());
+         }
+         Ok(Self{art:art::Art::default(),fast_calls,environment,files:Files::default(),gui:Display::default(),bass:Bass::default(),gdi:Gdi::default(),dx:Dx::default(),sync:SyncObjects::default(),reg:Registry::default(),scheduler:Scheduler::initial(),periods:BTreeMap::new(),console:Console::default(),com_depth:0,heaps:BTreeMap::from([(HEAP_HANDLE,0)]),owner:BTreeMap::new(),modules,loaded:BTreeMap::new(),pinned,next_handle:HEAP_HANDLE+1,cpu:c,imports,calls:0,last_import:String::new(),history:std::collections::VecDeque::new(),dynamic:Vec::new(),started:Instant::now(),base,entry,last_error:0,cwd,exe,
+-            allocations:BTreeMap::new(),free:BTreeMap::new(),next:HEAP,arena_end,tls:Vec::new(),fls:Vec::new(),critical:BTreeMap::new(),filter:0,mode:0})
++            allocations:BTreeMap::new(),free:BTreeMap::new(),next:HEAP,arena_end,tls:Vec::new(),fls:Vec::new(),critical:BTreeMap::new(),filter:0,mode:0,exhausted:0,alert:None})
+     }
+     pub fn run(&mut self,step:fn(&mut Cpu,u32)->R<u32>,budget:u64)->R<u32>{
+         self.cpu.limit=self.cpu.steps.saturating_add(budget);
+@@ -240,7 +258,7 @@ impl Process{
+         let Some(size)=bytes.max(1).checked_add(15).map(|x|x&!15)else{return Ok(0)};
+         let p=if let Some(p)=self.take_free(size,16){p}
+         else{let p=self.next;let Some(end)=self.next.checked_add(size)else{return Ok(0)};
+-            if !self.ensure_guest_end(end){return Ok(0)}self.next=end;p};
++            if !self.ensure_guest_end(end){self.exhausted=size;return Ok(0)}self.next=end;p};
+         self.owner.insert(p,handle);self.allocations.insert(p,size);if zero{self.cpu.mem.bytes[p as usize..(p+size)as usize].fill(0)}Ok(p)
+     }
+     // First fit with alignment. Leading and trailing slack stay reusable.
+@@ -270,15 +288,35 @@ impl Process{
+     }
+     pub fn dealloc(&mut self,p:u32)->bool{
+         self.owner.remove(&p);let Some(n)=self.allocations.remove(&p)else{return false};
++        if n>=DECOMMIT{self.decommit(p,n)}
+         self.release_range(p,n);true
+     }
++    // Without this, resident memory stays at the session's high-water mark, and
++    // Android kills the app once it is the largest process on the phone. The
++    // bytes stay mapped and read as zero until the arena reuses them.
++    #[cfg(target_os="android")]
++    fn decommit(&mut self,p:u32,n:u32){
++        const PAGE:usize=16384; // Also a multiple of 4 KiB pages.
++        let range=&mut self.cpu.mem.bytes[p as usize..(p+n)as usize];
++        let start=range.as_mut_ptr()as usize;let end=(start+range.len())&!(PAGE-1);let start=start.next_multiple_of(PAGE);
++        // The range is inside our own exclusively borrowed private mapping.
++        if end>start{unsafe{madvise(start as *mut _,end-start,4);}} // MADV_DONTNEED
++    }
++    #[cfg(not(target_os="android"))]
++    fn decommit(&mut self,_:u32,_:u32){}
++    /// Short arena summary for the stop message players can screenshot.
++    pub fn memory_note(&self)->String{
++        let used=self.next-HEAP-self.free.values().sum::<u32>();
++        let full=if self.exhausted!=0{format!(" FULL+{}K",self.exhausted>>10)}else{String::new()};
++        format!("mem {}/{}M{full}",used>>20,(self.arena_end-HEAP)>>20)
++    }
+     // VirtualAlloc(NULL, n, ...): zeroed, 64 KiB aligned, no heap owner.
+     // Reuse a freed aligned range before growing the arena.
+     fn virtual_alloc(&mut self,n:u32)->u32{
+         let Some(count)=n.checked_next_multiple_of(4096)else{return 0};
+         let aligned=if let Some(p)=self.take_free(count,65536){p}else{
+             let gap=self.next;let aligned=gap.next_multiple_of(65536);
+-            if !aligned.checked_add(count).is_some_and(|x|self.ensure_guest_end(x)){return 0}
++            if !aligned.checked_add(count).is_some_and(|x|self.ensure_guest_end(x)){self.exhausted=count;return 0}
+             self.next=aligned+count;
+             // Keep the alignment padding reusable instead of losing it.
+             if aligned>gap{self.free.insert(gap,aligned-gap);}
+@@ -312,8 +350,9 @@ impl Process{
+     // This is a budget for guest-visible surface storage, not physical VRAM.
+     pub(crate) fn gpu_memory(&self)->(u32,u32){
+         if !self.gpu_available(){return (0,0)}
+-        let limit=self.arena_end;
+-        (limit-HEAP,limit-self.next+self.free.values().sum::<u32>())
++        // Keep the advertised budget stable; extra arena is headroom, not VRAM.
++        let total=(self.arena_end-HEAP).min(A2_END-HEAP);
++        (total,(self.arena_end-self.next+self.free.values().sum::<u32>()).min(total))
+     }
+     fn import(&mut self,p:u32)->R<u32>{
+         if (0x71000000..0x71010000).contains(&p){return self.com(p)}
+diff --git a/runtime/src/user.rs b/runtime/src/user.rs
+index caedaa6..1732e01 100644
+--- a/runtime/src/user.rs
++++ b/runtime/src/user.rs
+@@ -118,6 +118,11 @@ impl Process{
+                 (if name.ends_with("Ex"){4}else{3},1)}
+             "GetSystemMetrics"=>{let id=a!(0);let val=match id{0|16|59|61|78=>self.gui.width,1|17|60|62|79=>self.gui.height,2|3|20|21=>16,
+                 4|51=>23,5|6|43|68=>1,7|8=>3,11..=14=>32,15=>19,19=>1,23=>2,32|33=>4,36|37=>4,49|50=>16,80=>1,_=>0};(1,val)}
++            // An engine error box. Answer OK as a player would, and keep the text
++            // for the stop message. Yes/No questions have no safe default.
++            "MessageBoxA"|"MessageBoxW" if a!(3)&15<=1=>{
++                let text=if a!(1)==0{String::new()}else{self.string(a!(1),name.ends_with('W'),256)?};
++                self.alert=Some(text);(4,1)}
+             "GetDesktopWindow"=>(0,DESKTOP),
+             "GetActiveWindow"|"GetFocus"|"GetForegroundWindow"=>(0,self.gui.active),
+             "SetFocus"|"SetActiveWindow"|"SetForegroundWindow"=>{let h=a!(0);let prev=self.gui.active;
+diff --git a/runtime/src/vfs.rs b/runtime/src/vfs.rs
+index 3a1b2cf..25f19db 100644
+--- a/runtime/src/vfs.rs
++++ b/runtime/src/vfs.rs
+@@ -6,12 +6,14 @@ use std::{collections::{BTreeMap,BTreeSet},io::Read};
+ pub struct Files{
+     pub(crate) pending:BTreeMap<String,Option<(Vec<u8>,[u64;3])>>,
+     profile_revision:u64,
++    unpacked:std::collections::VecDeque<(String,usize)>,
+     pub(crate) packed:BTreeMap<String,(usize,usize)>,pub pack_opens:u64,
+     pub(crate) searches:BTreeMap<u32,std::collections::VecDeque<String>>,pub(crate) timestamps:BTreeMap<String,[u64;3]>,
+     pub assets:BTreeMap<String,Vec<u8>>,pub writes:BTreeMap<String,Vec<u8>>,
+     pub dirs:BTreeSet<String>,pub opens:BTreeMap<u32,Open>,pub mappings:BTreeMap<u32,String>,
+     pub views:BTreeSet<u32>,pub named:BTreeMap<String,String>,pub mapped:BTreeMap<u32,(String,usize,usize)>,pub last_path:String,pub bytes_read:u64,
+ }
++const UNPACKED_BYTES:usize=8*1024*1024;
+ pub struct Open{pub key:String,pub cursor:u32,pub writable:bool}
+ impl Files {
+     // Loose files take precedence. Fall back to the original container when an engine
+@@ -52,7 +54,21 @@ impl Files {
+         let Some(&(a,b))=self.packed.get(key)else{return false};
+         let Some(src)=self.assets.get("main.pak").and_then(|v|v.get(a..b))else{return false};
+         let data:Vec<u8>=src.iter().map(|v|v^0xf7).collect();
+-        self.assets.insert(key.to_owned(),data);self.pack_opens+=1;true
++        self.unpacked.push_back((key.to_owned(),data.len()));
++        self.assets.insert(key.to_owned(),data);self.pack_opens+=1;self.trim_unpacked();true
++    }
++    // Decoded pack members used to stay in memory until the game closed. Keep
++    // recent ones; main.pak can always recreate the rest. The newest member and
++    // anything behind an open handle or mapping must stay.
++    fn trim_unpacked(&mut self){
++        let mut total=self.unpacked.iter().map(|x|x.1).sum::<usize>();
++        let mut i=0;
++        while total>UNPACKED_BYTES&&i+1<self.unpacked.len(){
++            let key=&self.unpacked[i].0;
++            if self.opens.values().any(|f|f.key==*key)||self.mappings.values().any(|k|k==key){i+=1;continue}
++            let (key,n)=self.unpacked.remove(i).unwrap();
++            self.assets.remove(&key);total-=n;
++        }
+     }
+     pub fn content(&self,key:&str)->Option<&[u8]>{self.writes.get(key).or_else(||self.assets.get(key)).map(Vec::as_slice)}
+     // A logfile can stay open all session. Keep each path's last committed
+@@ -186,6 +202,20 @@ impl Process{
+ }
+ #[cfg(test)]mod tests{
+     use super::*;
++    #[test]fn unpacked_members_are_bounded_and_open_ones_stay(){
++        const N:usize=3*1024*1024;
++        let mut f=Files::default();f.assets.insert("main.pak".into(),vec![0xf7^5;6*N]);
++        for i in 0..6{f.packed.insert(format!("m{i}"),(i*N,(i+1)*N));}
++        assert!(f.open_packed("m0"));f.opens.insert(1,Open{key:"m0".into(),cursor:0,writable:false});
++        assert!(f.open_packed("m1"));f.mappings.insert(2,"m1".into());
++        for i in 2..6{assert!(f.open_packed(&format!("m{i}")));assert_eq!(f.content(&format!("m{i}")).unwrap()[N-1],5);}
++        assert!(f.assets.contains_key("m0")&&f.assets.contains_key("m1")&&f.assets.contains_key("main.pak"));
++        assert!(!f.assets.contains_key("m2")&&!f.assets.contains_key("m4"));
++        f.close(1);f.close(2);assert!(f.open_packed("m2"));
++        assert!(!f.assets.contains_key("m0")&&!f.assets.contains_key("m1"));
++        assert_eq!(f.content("m2").unwrap().len(),N);
++        assert!(f.unpacked.iter().map(|x|x.1).sum::<usize>()<=UNPACKED_BYTES);
++    }
+     #[test]fn drive_relative_cwd(){
+         assert_eq!(Files::full(r"C:\Game","C:.").as_deref(),Some(r"C:\Game"));
+         assert_eq!(Files::full(r"C:\Game","c:sub/../DATA").as_deref(),Some(r"C:\Game\DATA"));
+diff --git a/tools/src/bin/package.rs b/tools/src/bin/package.rs
+index 6a39907..211cff4 100644
+--- a/tools/src/bin/package.rs
++++ b/tools/src/bin/package.rs
+@@ -99,12 +99,12 @@ fn main()->Result<()>{
+     }
+     let out=Path::new("dist");fs::create_dir_all(out)?;
+     if fs::symlink_metadata(out)?.is_symlink(){return Err("linked output directory".into())}
+-    let dest=out.join("Bookworm-Adventures-v1.0.3.apk");
+-    if dest.exists(){return Err("Build 28 is already packaged; keep the existing artifact".into())}
++    let dest=out.join("Bookworm-Adventures-v1.0.4.apk");
++    if dest.exists(){return Err("Build 29 is already packaged; keep the existing artifact".into())}
+     if snapshot!=inputs()?{return Err("source changed while packaging".into())}
+     fs::write("work/internal/input-checksums.tsv",&snapshot)?;
+     println!("source {} files sha256={}",snapshot.lines().count(),sha256(snapshot.as_bytes()));
+-    let candidate=out.join("Bookworm-Adventures-v1.0.3.apk.partial");
++    let candidate=out.join("Bookworm-Adventures-v1.0.4.apk.partial");
+     fs::write(&candidate,&b)?;
+     if fs::read(&candidate)?!=b{return Err("APK copy mismatch".into())}
+     fs::rename(&candidate,&dest)?;

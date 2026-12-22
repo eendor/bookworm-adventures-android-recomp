@@ -4,34 +4,40 @@ One APK includes *Bookworm Adventures* and *Bookworm Adventures Vol. 2*.
 Choose a volume when you open the app. Each game keeps its own progress and
 graphics settings.
 
-**[Download Bookworm Adventures v1.0.3 for Android](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.3/Bookworm-Adventures-v1.0.3.apk)**
+**[Download Bookworm Adventures v1.0.4 for Android](https://github.com/eendor/bookworm-adventures-android-recomp/releases/download/v1.0.4/Bookworm-Adventures-v1.0.4.apk)**
 
-Build 28 includes both 64-bit and 32-bit ARM support. Updates v1.0.2 directly and keeps your saves. [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.3)
+Build 29 includes both 64-bit and 32-bit ARM support. Updates v1.0.2 and v1.0.3 directly and keeps your saves. [Release notes](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.4)
 
-- **Vol. 1 post-boss crash fix:** Targets the exit after defeating the boss in
-  *Book 2: Arabian Nights*, Chapter 8, *Crazy Murray's Bizarre Bazaar*. Vol. 1
-  now uses the same lazy-committed 320 MiB guest memory arena as Vol. 2 instead
-  of the fixed 224 MiB cap, giving chapter transitions +96 MiB of headroom while
-  lowering initial committed memory from 256 MiB to 32 MiB.
-- **Includes all v1.0.2 (build 27) fixes:** Vol. 2 *Book 5: The Monkey King*,
-  Chapter 4 boss crash fix (arena top-reclaim, `VirtualAlloc` reuse, in-place
-  `HeapReAlloc`).
+These changes apply to **every book and chapter in both volumes**, not one boss:
 
-SHA-256 (build 28): `91231edf02c6fd4ee76dabfe255000b7736a4e77d1333b9feae685134b9f1168`
+- **More game memory:** 64-bit phones reserve up to 640 MiB for the game instead
+  of 320 MiB. It is only used when needed. 32-bit phones stay at 320 MiB.
+- **Lower RAM use:** Large freed blocks go back to Android, and unpacked game
+  files are limited to a small cache instead of staying loaded all session.
+- **Fewer forced exits:** A failed autosave or a full graphics memory no longer
+  ends the game right away. Autosave retries, and graphics reload once.
+- **Stop reason on screen:** If the game still stops, the launcher shows why.
+  Please send a screenshot of that message when reporting a crash.
 
-### Updating from v1.0.2 vs. v1.0.1
+These fixes come from code review. They have unit tests, but the chapters
+themselves have not been replayed on a phone.
 
-- **From v1.0.2:** Install `Bookworm-Adventures-v1.0.3.apk` over v1.0.2 and
+SHA-256 (build 29): `5e7e04f2ffe962baffde068a9f9e6fba7fe1cdcaa467d7959c953b750da2cbe6`
+
+### Updating
+
+- **From v1.0.2 or v1.0.3:** Install `Bookworm-Adventures-v1.0.4.apk` over it and
   choose **Update**. Same package name (`ph.eendor.bookwormadventures`) and
-  signing key — your v1.0.2 saves carry over.
+  signing key, so your saves carry over.
 - **From v1.0.1:** The v1.0.1 signing key was lost, so v1.0.2+ uses a new key
   and package name and **installs next to v1.0.1** with fresh saves. Don't
   uninstall v1.0.1 if you want to keep its progress.
 
 The source change is in
-[patches/Bookworm-Adventures-vol1-arena-expand.patch](patches/Bookworm-Adventures-vol1-arena-expand.patch),
-on top of the build 27 runtime.
+[patches/Bookworm-Adventures-v1.0.4-build29.patch](patches/Bookworm-Adventures-v1.0.4-build29.patch),
+on top of the build 28 source.
 
+[v1.0.3 (build 28)](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.3),
 [v1.0.2 (build 27)](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.2)
 and [v1.0.1 (build 26)](https://github.com/eendor/bookworm-adventures-android-recomp/releases/tag/v1.0.1)
 remain available.
@@ -41,7 +47,7 @@ remain available.
 - **Requirements:** Android 8.0 or newer (API 26+) on a 64-bit (`arm64-v8a`)
   or 32-bit (`armeabi-v7a`) ARM phone. In-game 3D requires a working hardware
   OpenGL ES driver.
-- **First install:** Open `Bookworm-Adventures-v1.0.3.apk` on your
+- **First install:** Open `Bookworm-Adventures-v1.0.4.apk` on your
   device and follow Android's install prompts. If you have v1.0.1, it stays
   installed as a separate app (see above).
 - **Updating (from v1.0.2 onward):** In the game, choose **Menu → Quit to
